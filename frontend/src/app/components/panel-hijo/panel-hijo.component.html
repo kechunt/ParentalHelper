@@ -1,0 +1,120 @@
+<div class="panel-container">
+  <header class="panel-header">
+    <div class="header-content">
+      <h1>Mis Tareas</h1>
+      <div class="user-info">
+        <span>Hola, {{ usuario?.nombre }}</span>
+        <button (click)="logout()" class="btn-logout" aria-label="Cerrar sesión">Cerrar Sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="panel-content">
+    <!-- Filtros -->
+    <section class="filtros-section">
+      <h2>Filtrar Tareas</h2>
+      <div class="filtros">
+        <button 
+          [class.active]="filtroEstado === ''"
+          (click)="filtrarPorEstado('')"
+          aria-label="Mostrar todas las tareas">
+          Todas
+        </button>
+        <button 
+          [class.active]="filtroEstado === 'pendiente'"
+          (click)="filtrarPorEstado('pendiente')"
+          aria-label="Filtrar tareas pendientes">
+          Pendientes
+        </button>
+        <button 
+          [class.active]="filtroEstado === 'realizada'"
+          (click)="filtrarPorEstado('realizada')"
+          aria-label="Filtrar tareas realizadas">
+          Realizadas
+        </button>
+        <button 
+          [class.active]="filtroEstado === 'no_realizada'"
+          (click)="filtrarPorEstado('no_realizada')"
+          aria-label="Filtrar tareas no realizadas">
+          No Realizadas
+        </button>
+      </div>
+    </section>
+
+    <!-- Lista de Tareas Ordenadas por Horario -->
+    <section class="tareas-section">
+      <h2>Mis Tareas Asignadas</h2>
+      
+      <div *ngIf="isLoading" class="loading-state">
+        <p>Cargando tareas...</p>
+      </div>
+
+      <div *ngIf="!isLoading && tareas.length === 0" class="empty-state">
+        <p>No tienes tareas asignadas</p>
+      </div>
+
+      <!-- Agrupar tareas por fecha -->
+      <div *ngIf="!isLoading && tareas.length > 0" class="tareas-por-fecha">
+        <ng-container *ngFor="let grupoFecha of agruparTareasPorFecha()">
+          <div class="fecha-grupo">
+            <h3 class="fecha-titulo">{{ formatearFecha(grupoFecha.fecha) }}</h3>
+            
+            <div class="tareas-list">
+              <div *ngFor="let tarea of grupoFecha.tareas" class="tarea-card" [class]="'tarea-' + tarea.estado">
+                <div class="tarea-header">
+                  <div class="tarea-titulo-hora">
+                    <h3>{{ tarea.titulo }}</h3>
+                    <span class="hora-badge">
+                      🕐 {{ formatearHora(tarea.hora) }}
+                    </span>
+                  </div>
+                  <span class="estado-badge" [class]="'badge-' + tarea.estado">
+                    {{ getEstadoTexto(tarea.estado) }}
+                  </span>
+                </div>
+                
+                <p *ngIf="tarea.descripcion" class="tarea-descripcion">{{ tarea.descripcion }}</p>
+                
+                <div class="tarea-info">
+                  <div class="info-item">
+                    <strong>Duración:</strong> 
+                    <span>{{ tarea.duracion_minutos || 'No especificada' }} minutos</span>
+                  </div>
+                  <div *ngIf="tarea.fecha_realizacion" class="info-item">
+                    <strong>Completada el:</strong> 
+                    <span>{{ formatearFechaHora(tarea.fecha_realizacion) }}</span>
+                  </div>
+                </div>
+
+                <div *ngIf="tarea.comentario_hijo" class="comentario-hijo">
+                  <strong>Mi comentario:</strong> 
+                  <p>{{ tarea.comentario_hijo }}</p>
+                </div>
+
+                <!-- Acciones para tareas pendientes -->
+                <div *ngIf="tarea.estado === 'pendiente'" class="tarea-acciones">
+                  <button 
+                    (click)="actualizarEstadoTarea(tarea, 'realizada')" 
+                    [disabled]="isUpdatingTarea && updatingTareaId === tarea.id"
+                    class="btn-success"
+                    [attr.aria-label]="'Marcar tarea ' + tarea.titulo + ' como realizada'">
+                    <span *ngIf="isUpdatingTarea && updatingTareaId === tarea.id">⏳ Actualizando...</span>
+                    <span *ngIf="!(isUpdatingTarea && updatingTareaId === tarea.id)">✅ Marcar como Realizada</span>
+                  </button>
+                  <button 
+                    (click)="actualizarEstadoTarea(tarea, 'no_realizada')" 
+                    [disabled]="isUpdatingTarea && updatingTareaId === tarea.id"
+                    class="btn-danger"
+                    [attr.aria-label]="'Marcar tarea ' + tarea.titulo + ' como no realizada'">
+                    <span *ngIf="isUpdatingTarea && updatingTareaId === tarea.id">⏳ Actualizando...</span>
+                    <span *ngIf="!(isUpdatingTarea && updatingTareaId === tarea.id)">❌ No Pude Realizarla</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </ng-container>
+      </div>
+    </section>
+  </div>
+</div>

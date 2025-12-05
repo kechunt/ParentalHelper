@@ -1,0 +1,402 @@
+<div class="panel-container">
+  <header class="panel-header">
+    <div class="header-content">
+      <h1>Panel de Padre</h1>
+      <div class="user-info">
+        <span>Bienvenido, {{ usuario?.nombre }}</span>
+        <button (click)="logout()" class="btn-logout">Cerrar Sesión</button>
+      </div>
+    </div>
+  </header>
+  <div class="panel-content">
+    <!-- Estadísticas -->
+    <section class="stats-section">
+      <h2>Estadísticas</h2>
+      <div class="period-toggle">
+        <button
+          [class.active]="periodoEstadisticas === 'semanal'"
+          (click)="cambiarPeriodo('semanal')"
+          aria-label="Ver estadísticas semanales">
+          Semanal
+        </button>
+        <button
+          [class.active]="periodoEstadisticas === 'mensual'"
+          (click)="cambiarPeriodo('mensual')"
+          aria-label="Ver estadísticas mensuales">
+          Mensual
+        </button>
+      </div>
+
+      <div *ngIf="estadisticas" class="stats-grid">
+        <div class="stat-card">
+          <h3>Total</h3>
+          <p class="stat-value">{{ estadisticas.total }}</p>
+        </div>
+        <div class="stat-card success">
+          <h3>Realizadas</h3>
+          <p class="stat-value">{{ estadisticas.realizadas }}</p>
+        </div>
+        <div class="stat-card danger">
+          <h3>No Realizadas</h3>
+          <p class="stat-value">{{ estadisticas.no_realizadas }}</p>
+        </div>
+        <div class="stat-card">
+          <h3>Cumplimiento</h3>
+          <p class="stat-value">{{ estadisticas.porcentaje_cumplimiento }}%</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección de Hijos -->
+    <section class="hijos-section">
+      <div class="section-header">
+        <h2>Mis Hijos</h2>
+      </div>
+
+      <!-- Lista de Hijos -->
+      <div *ngIf="isLoading" class="loading-state">
+        <p>Cargando hijos...</p>
+      </div>
+
+      <div *ngIf="!isLoading && hijos.length === 0" class="empty-state">
+        <div class="empty-content">
+          <h3>No tienes hijos agregados</h3>
+          <p>Genera un código de invitación para que tus hijos se registren</p>
+          <button (click)="abrirSeccionCodigos()" class="btn-primary" aria-label="Gestionar códigos de invitación">
+            🔑 Gestionar Códigos de Invitación
+          </button>
+        </div>
+      </div>
+
+      <div *ngIf="!isLoading && hijos.length > 0" class="hijos-grid">
+        <div *ngFor="let hijo of hijos" class="hijo-card">
+          <div class="hijo-header">
+            <div class="hijo-info">
+              <h3>{{ hijo.nombre }} {{ hijo.apellidos }}</h3>
+              <p class="hijo-email">{{ hijo.email }}</p>
+            </div>
+            <div class="hijo-stats">
+              <span class="stat-badge">{{ hijo.tareasPendientes }} Pendientes</span>
+              <span class="stat-badge success">{{ hijo.tareasRealizadas }} Realizadas</span>
+            </div>
+          </div>
+
+          <!-- Últimas 3 Tareas Pendientes -->
+          <div class="tareas-preview">
+            <h4>Últimas 3 Tareas Pendientes</h4>
+            <div *ngIf="hijo.ultimasTareas.length === 0" class="no-tareas">
+              <p>No hay tareas pendientes</p>
+            </div>
+            <div *ngFor="let tarea of hijo.ultimasTareas" class="tarea-preview-item">
+              <div class="tarea-preview-content">
+                <strong>{{ tarea.titulo }}</strong>
+                <span class="tarea-fecha">{{ formatearFecha(tarea.fecha) }} - {{ formatearHora(tarea.hora) }}</span>
+              </div>
+              <button (click)="editarTarea(tarea)" class="btn-edit-icon" title="Editar tarea" aria-label="Editar tarea">
+                ✏️
+              </button>
+            </div>
+          </div>
+
+          <!-- Acciones -->
+          <div class="hijo-actions">
+            <button (click)="abrirFormularioTarea(hijo)" class="btn-action" [attr.aria-label]="'Agregar tarea para ' + hijo.nombre">
+              ➕ Agregar Tarea
+            </button>
+            <button (click)="verTodasTareas(hijo)" class="btn-action" [attr.aria-label]="'Ver todas las tareas de ' + hijo.nombre">
+              📋 Ver Todas ({{ hijo.totalTareas }})
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección de Códigos de Invitación -->
+    <section class="codigos-section">
+      <div class="section-header">
+        <h2>Códigos de Invitación</h2>
+        <button (click)="abrirSeccionCodigos()" class="btn-primary" aria-label="Gestionar códigos de invitación">
+          🔑 Gestionar Códigos
+        </button>
+      </div>
+    </section>
+
+    <!-- Modal de Códigos de Invitación -->
+    <div *ngIf="mostrarSeccionCodigos" class="codigos-overlay" (click)="cerrarSeccionCodigos()">
+      <div class="codigos-card" (click)="$event.stopPropagation()">
+        <div class="codigos-header">
+          <h2>Códigos de Invitación</h2>
+          <button (click)="cerrarSeccionCodigos()" class="btn-close" aria-label="Cerrar">✕</button>
+        </div>
+
+        <!-- Botón para generar nuevo código -->
+        <div class="codigos-actions">
+          <button (click)="abrirFormularioCodigo()" class="btn-primary" aria-label="Generar nuevo código">
+            ➕ Generar Nuevo Código
+          </button>
+        </div>
+
+        <!-- Formulario para generar código -->
+        <div *ngIf="mostrarFormularioCodigo" class="codigo-form-card">
+          <h3>Generar Código de Invitación</h3>
+          <form [formGroup]="codigoForm" (ngSubmit)="generarCodigoInvitacion()">
+            <div class="form-group">
+              <label>Tipo de Invitación *</label>
+              <select formControlName="tipo" class="select-input">
+                <option value="hijo">Hijo</option>
+                <option value="pareja">Pareja</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Días de Expiración *</label>
+              <input type="number" formControlName="dias_expiracion" min="1" max="30" placeholder="7">
+              <small class="help-text">Entre 1 y 30 días (por defecto: 7 días)</small>
+            </div>
+            <div class="form-actions">
+              <button type="button" (click)="cerrarFormularioCodigo()" class="btn-secondary" aria-label="Cancelar">
+                Cancelar
+              </button>
+              <button type="submit" [disabled]="codigoForm.invalid || isGenerandoCodigo" class="btn-primary" aria-label="Generar código">
+                <span *ngIf="isGenerandoCodigo">⏳ Generando...</span>
+                <span *ngIf="!isGenerandoCodigo">Generar Código</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Código generado recientemente -->
+        <div *ngIf="codigoGenerado" class="codigo-generado-card">
+          <h3>✅ Código Generado Exitosamente</h3>
+          <div class="codigo-display">
+            <strong>Código:</strong>
+            <div class="codigo-value">
+              <span>{{ codigoGenerado }}</span>
+              <button (click)="copiarCodigo(codigoGenerado)" class="btn-copy" title="Copiar código" aria-label="Copiar código">
+                📋
+              </button>
+            </div>
+          </div>
+          <div *ngIf="linkInvitacion" class="link-display">
+            <strong>Link de Invitación:</strong>
+            <div class="link-value">
+              <span>{{ linkInvitacion }}</span>
+              <button (click)="copiarLink(linkInvitacion)" class="btn-copy" title="Copiar link" aria-label="Copiar link">
+                📋
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lista de códigos -->
+        <div class="codigos-list">
+          <div *ngIf="isCargandoCodigos" class="loading-state">
+            <p>Cargando códigos...</p>
+          </div>
+
+          <div *ngIf="!isCargandoCodigos && codigosInvitacion.length === 0" class="empty-state">
+            <p>No tienes códigos de invitación generados</p>
+            <p>Genera uno para invitar a tus hijos o pareja</p>
+          </div>
+
+          <div *ngIf="!isCargandoCodigos && codigosInvitacion.length > 0" class="codigos-grid">
+            <div *ngFor="let codigo of codigosInvitacion" class="codigo-card" [class]="'codigo-' + getEstadoCodigo(codigo).toLowerCase()">
+              <div class="codigo-header">
+                <div class="codigo-info">
+                  <h3>{{ codigo.codigo }}</h3>
+                  <span class="codigo-tipo">{{ codigo.tipo === 'hijo' ? '👶 Hijo' : '💑 Pareja' }}</span>
+                </div>
+                <span class="estado-badge" [class]="'badge-' + getEstadoCodigo(codigo).toLowerCase()">
+                  {{ getEstadoCodigo(codigo) }}
+                </span>
+              </div>
+
+              <div class="codigo-details">
+                <div class="detail-item">
+                  <strong>Expira:</strong>
+                  <span>{{ formatearFechaExpiracion(codigo.expiracion) }}</span>
+                </div>
+                <div class="detail-item" *ngIf="codigo.usado && codigo.usado_por">
+                  <strong>Usado por:</strong>
+                  <span>{{ codigo.usado_por.nombre }}<span *ngIf="codigo.usado_por.apellidos"> {{ codigo.usado_por.apellidos }}</span></span>
+                </div>
+                <div class="detail-item">
+                  <strong>Creado:</strong>
+                  <span>{{ formatearFecha(codigo.createdAt) }}</span>
+                </div>
+              </div>
+
+              <div class="codigo-actions">
+                <button (click)="copiarCodigo(codigo.codigo)" class="btn-action-small" title="Copiar código" aria-label="Copiar código">
+                  📋 Copiar
+                </button>
+                <button
+                  *ngIf="codigo.activo && !codigo.usado && !esCodigoExpirado(codigo.expiracion)"
+                  (click)="revocarCodigo(codigo.id)"
+                  class="btn-action-small btn-danger"
+                  title="Revocar código"
+                  aria-label="Revocar código">
+                  🚫 Revocar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+      <!-- Formulario de Nueva/Editar Tarea -->
+      <div *ngIf="mostrarFormularioTarea" class="tarea-form-overlay" (click)="mostrarFormularioTarea = false; tareaEditando = null">
+      <div class="tarea-form-card" (click)="$event.stopPropagation()">
+        <h3>{{ tareaEditando ? 'Editar Tarea' : 'Crear Nueva Tarea' }}</h3>
+        <form [formGroup]="tareaForm" (ngSubmit)="crearTarea()">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Asignar a *</label>
+              <select formControlName="asignado_a" class="select-input">
+                <option value="">Seleccionar hijo</option>
+                <option *ngFor="let hijo of hijos" [value]="hijo.id">
+                  {{ hijo.nombre }} {{ hijo.apellidos }}
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Fecha *</label>
+              <input type="date" formControlName="fecha">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Título *</label>
+              <input type="text" formControlName="titulo" placeholder="Título de la tarea">
+            </div>
+            <div class="form-group">
+              <label>Hora</label>
+              <input type="time" formControlName="hora">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Duración (minutos)</label>
+              <input type="number" formControlName="duracion_minutos" min="0">
+            </div>
+            <div class="form-group">
+              <label>Tipo de Meta</label>
+              <select formControlName="tipo_meta" class="select-input">
+                <option value="diaria">Diaria</option>
+                <option value="semanal">Semanal</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Descripción</label>
+            <textarea formControlName="descripcion" rows="3" placeholder="Descripción de la tarea"></textarea>
+          </div>
+          <div class="form-actions">
+            <button type="button" (click)="mostrarFormularioTarea = false; tareaEditando = null" class="btn-secondary" aria-label="Cancelar">
+              Cancelar
+            </button>
+            <button type="submit" [disabled]="tareaForm.invalid || isCreatingTarea || isUpdatingTarea" class="btn-primary" [attr.aria-label]="tareaEditando ? 'Actualizar tarea' : 'Crear nueva tarea'">
+              <span *ngIf="isCreatingTarea">⏳ Creando...</span>
+              <span *ngIf="isUpdatingTarea">⏳ Actualizando...</span>
+              <span *ngIf="!isCreatingTarea && !isUpdatingTarea">{{ tareaEditando ? 'Actualizar Tarea' : 'Crear Tarea' }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Vista de Todas las Tareas de un Hijo -->
+    <div *ngIf="mostrarTodasTareas && hijoSeleccionado" class="todas-tareas-overlay" (click)="cerrarTodasTareas()">
+      <div class="todas-tareas-card" (click)="$event.stopPropagation()">
+        <div class="todas-tareas-header">
+          <h2>Tareas de {{ hijoSeleccionado.nombre }} {{ hijoSeleccionado.apellidos }}</h2>
+          <button (click)="cerrarTodasTareas()" class="btn-close" aria-label="Cerrar">✕</button>
+        </div>
+
+        <!-- Filtros y Búsqueda -->
+        <div class="filtros">
+          <div class="filtros-estado">
+            <button
+              [class.active]="filtroEstado === ''"
+              (click)="filtrarPorEstado('')"
+              aria-label="Mostrar todas las tareas">
+              Todas
+            </button>
+            <button
+              [class.active]="filtroEstado === 'pendiente'"
+              (click)="filtrarPorEstado('pendiente')"
+              aria-label="Filtrar tareas pendientes">
+              Pendientes
+            </button>
+            <button
+              [class.active]="filtroEstado === 'realizada'"
+              (click)="filtrarPorEstado('realizada')"
+              aria-label="Filtrar tareas realizadas">
+              Realizadas
+            </button>
+            <button
+              [class.active]="filtroEstado === 'no_realizada'"
+              (click)="filtrarPorEstado('no_realizada')"
+              aria-label="Filtrar tareas no realizadas">
+              No Realizadas
+            </button>
+          </div>
+
+          <!-- Búsqueda por texto -->
+          <div class="busqueda-container">
+            <input
+              type="text"
+              [(ngModel)]="busquedaTexto"
+              (keyup.enter)="buscarTareas()"
+              placeholder="Buscar por título o descripción..."
+              class="busqueda-input">
+            <button
+              (click)="buscarTareas()"
+              class="btn-buscar"
+              title="Buscar"
+              aria-label="Buscar tareas">
+              🔍
+            </button>
+            <button
+              *ngIf="busquedaTexto"
+              (click)="limpiarBusqueda()"
+              class="btn-limpiar"
+              title="Limpiar búsqueda"
+              aria-label="Limpiar búsqueda">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <!-- Lista de Tareas -->
+        <div class="tareas-list">
+          <div *ngFor="let tarea of tareas" class="tarea-card" [class]="'tarea-' + tarea.estado">
+            <div class="tarea-header">
+              <h3>{{ tarea.titulo }}</h3>
+              <span class="estado-badge" [class]="'badge-' + tarea.estado">
+                {{ tarea.estado }}
+              </span>
+            </div>
+            <p *ngIf="tarea.descripcion" class="tarea-descripcion">{{ tarea.descripcion }}</p>
+            <div class="tarea-info">
+              <span><strong>Fecha:</strong> {{ formatearFecha(tarea.fecha) }}</span>
+              <span *ngIf="tarea.hora"><strong>Hora:</strong> {{ formatearHora(tarea.hora) }}</span>
+              <span *ngIf="tarea.duracion_minutos"><strong>Duración:</strong> {{ tarea.duracion_minutos }} min</span>
+            </div>
+            <div *ngIf="tarea.comentario_hijo" class="comentario-hijo">
+              <strong>Comentario del hijo:</strong> {{ tarea.comentario_hijo }}
+            </div>
+            <div class="tarea-actions">
+              <button (click)="editarTarea(tarea)" class="btn-edit-small" aria-label="Editar tarea">
+                ✏️ Editar
+              </button>
+            </div>
+          </div>
+          <div *ngIf="tareas.length === 0" class="empty-state">
+            No hay tareas para mostrar
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
