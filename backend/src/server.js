@@ -4,10 +4,7 @@ const helmet = require('helmet');
 const compression = require('compression');
 require('dotenv').config();
 
-// Logger estructurado
 const logger = require('./utils/logger');
-
-// Validar variables de entorno críticas antes de continuar
 const { validateEnvironment } = require('./config/validateEnv');
 try {
   validateEnvironment();
@@ -22,6 +19,12 @@ const tareaRoutes = require('./routes/tareaRoutes');
 const familiaRoutes = require('./routes/familiaRoutes');
 const codigoInvitacionRoutes = require('./routes/codigoInvitacionRoutes');
 const plantillaTareaRoutes = require('./routes/plantillaTareaRoutes');
+const solicitudProrrogaRoutes = require('./routes/solicitudProrrogaRoutes');
+const solicitudRevisionRoutes = require('./routes/solicitudRevisionRoutes');
+const metaRoutes = require('./routes/metaRoutes');
+const gamificacionRoutes = require('./routes/gamificacionRoutes');
+const recordatorioRoutes = require('./routes/recordatorioRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 const { swaggerUi, specs } = require('./config/swagger');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const { correlationIdMiddleware } = require('./middleware/correlationId');
@@ -37,7 +40,6 @@ app.use(cors({
   origin: process.env.CORS_ORIGIN || 'http://localhost:4200',
   credentials: true
 }));
-// Validación de tamaño de payload (limitar a 10MB)
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
@@ -53,8 +55,13 @@ app.use('/api/tareas', tareaRoutes);
 app.use('/api/familia', familiaRoutes);
 app.use('/api/codigos-invitacion', codigoInvitacionRoutes);
 app.use('/api/plantillas-tareas', plantillaTareaRoutes);
+app.use('/api/solicitudes-prorroga', solicitudProrrogaRoutes);
+app.use('/api/solicitudes-revision', solicitudRevisionRoutes);
+app.use('/api/metas', metaRoutes);
+app.use('/api/gamificacion', gamificacionRoutes);
+app.use('/api/recordatorios', recordatorioRoutes);
+app.use('/api/admin', adminRoutes);
 
-// Health check mejorado con verificación de base de datos
 app.get('/health', async (req, res) => {
   const health = {
     status: 'ok',
@@ -65,7 +72,6 @@ app.get('/health', async (req, res) => {
   };
 
   try {
-    // Verificar conexión a base de datos
     await sequelize.authenticate();
     health.database = {
       status: 'connected',
@@ -73,7 +79,6 @@ app.get('/health', async (req, res) => {
       name: process.env.DB_NAME || 'unknown'
     };
     
-    // Verificar memoria
     health.memory = {
       used: Math.round((process.memoryUsage().heapUsed / 1024 / 1024) * 100) / 100,
       total: Math.round((process.memoryUsage().heapTotal / 1024 / 1024) * 100) / 100,
@@ -91,31 +96,26 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// Manejo de rutas no encontradas (404) - debe ir antes del errorHandler
 app.use((req, res, next) => {
   const error = new Error(`Ruta no encontrada: ${req.originalUrl}`);
   error.statusCode = 404;
   next(error);
 });
 
-// Manejo centralizado de errores - debe ir después de todas las rutas
 app.use(errorHandler);
 
 const startServer = async () => {
   try {
     try {
       await sequelize.authenticate();
-      logger.info('Conexión a MySQL establecida correctamente');
     } catch (authError) {
       if (authError.original && authError.original.code === 'ER_BAD_DB_ERROR') {
-        logger.warn('La base de datos no existe. Creándola...');
         const createDatabase = require('./config/createDatabase');
         const created = await createDatabase();
         if (!created) {
           throw new Error('No se pudo crear la base de datos. Verifica las credenciales en .env');
         }
         await sequelize.authenticate();
-        logger.info('Conexión a MySQL establecida correctamente');
       } else {
         throw authError;
       }
@@ -123,7 +123,13 @@ const startServer = async () => {
 
     if (process.env.NODE_ENV !== 'production') {
       await sequelize.sync({ alter: false });
-      logger.info('Modelos sincronizados con la base de datos');
+      
+      try {
+        const initSolicitudesTables = require('./config/initSolicitudesTables');
+        await initSolicitudesTables();
+      } catch (error) {
+        // Tablas pueden ya existir, error silenciado
+      }
     }
 
     app.listen(PORT, () => {

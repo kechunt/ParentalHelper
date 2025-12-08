@@ -3,29 +3,27 @@ const rateLimit = require('express-rate-limit');
 /**
  * Rate limiter específico para login
  * Protege contra ataques de fuerza bruta
- * 5 intentos cada 15 minutos por IP
  */
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutos
-  max: 5, // 5 intentos por IP
+  windowMs: 15 * 60 * 1000,
+  max: 1000,
   message: {
     success: false,
     message: 'Demasiados intentos de login. Por favor, intenta de nuevo en 15 minutos.'
   },
-  standardHeaders: true, // Retorna info de rate limit en headers `RateLimit-*`
+  standardHeaders: true,
   legacyHeaders: false,
-  skipSuccessfulRequests: true, // No contar requests exitosos
+  skipSuccessfulRequests: true,
   skipFailedRequests: false
 });
 
 /**
  * Rate limiter específico para registro
  * Previene spam y creación masiva de cuentas
- * 3 registros por hora por IP
  */
 const registerLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hora
-  max: 3, // 3 registros por IP por hora
+  windowMs: 60 * 60 * 1000,
+  max: 3,
   message: {
     success: false,
     message: 'Demasiados registros desde esta IP. Por favor, intenta de nuevo en 1 hora.'
@@ -40,8 +38,8 @@ const registerLimiter = rateLimit({
  * Fallback para otros endpoints de auth
  */
 const authLimiter = rateLimit({
-  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutos
-  max: 10, // 10 intentos por ventana
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
+  max: 10,
   message: {
     success: false,
     message: 'Demasiados intentos. Intenta de nuevo más tarde.'
@@ -56,7 +54,7 @@ const authLimiter = rateLimit({
  */
 const apiLimiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
+  max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 10000,
   message: {
     success: false,
     message: 'Demasiadas peticiones. Intenta de nuevo más tarde.'
@@ -68,11 +66,10 @@ const apiLimiter = rateLimit({
 /**
  * Rate limiter para generación de códigos de invitación
  * Previene generación masiva de códigos
- * 10 códigos por hora
  */
 const codigoInvitacionLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hora
-  max: 10, // 10 códigos por hora
+  windowMs: 60 * 60 * 1000,
+  max: 10,
   message: {
     success: false,
     message: 'Demasiados códigos generados. Por favor, espera antes de generar más.'

@@ -33,7 +33,8 @@ const crearTarea = async (req, res, next) => {
       hora, 
       duracion_minutos,
       alerta_minutos_antes,
-      tipo_meta 
+      tipo_meta,
+      es_repetitiva
     } = req.body;
 
     if (req.user.tipo_usuario !== 'padre') {
@@ -43,7 +44,6 @@ const crearTarea = async (req, res, next) => {
       });
     }
 
-    // Validaciones de fecha y hora (Corrección #3)
     if (fecha) {
       const fechaTarea = new Date(fecha);
       if (isNaN(fechaTarea.getTime())) {
@@ -53,7 +53,6 @@ const crearTarea = async (req, res, next) => {
         });
       }
 
-      // Validar que la fecha no sea muy antigua (más de un año en el pasado)
       const fechaLimite = new Date();
       fechaLimite.setFullYear(fechaLimite.getFullYear() - 1);
       if (fechaTarea < fechaLimite) {
@@ -64,7 +63,6 @@ const crearTarea = async (req, res, next) => {
       }
     }
 
-    // Validar formato de hora (HH:mm)
     if (hora && !/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/.test(hora)) {
       return res.status(400).json({
         success: false,
@@ -119,6 +117,7 @@ const crearTarea = async (req, res, next) => {
       duracion_minutos,
       alerta_minutos_antes: alerta_minutos_antes || 30,
       tipo_meta,
+      es_repetitiva: es_repetitiva || false,
       estado: 'pendiente'
     });
 
@@ -135,10 +134,9 @@ const crearTarea = async (req, res, next) => {
       data: { tarea: tareaCompleta }
     };
 
-    // Invalidar caché relacionado con tareas, estadísticas y lista de hijos
     invalidateTareasCache(tareaCompleta.grupo_familiar_id, tareaCompleta.asignado_a);
     invalidateStatsCache(req.user.id);
-    invalidateHijosCache(req.user.id); // Invalidar caché de hijos para actualizar contadores
+    invalidateHijosCache(req.user.id);
 
     res.status(201).json(response);
   } catch (error) {
@@ -167,7 +165,6 @@ const listarTareas = async (req, res, next) => {
     const { hijo_id, estado, fecha_desde, fecha_hasta, busqueda, limit, offset } = req.query;
     const usuario = req.user;
 
-    // Paginación (Corrección #5)
     const paginaLimit = parseInt(limit) || 20;
     const paginaOffset = parseInt(offset) || 0;
     
@@ -299,7 +296,7 @@ const listarTareas = async (req, res, next) => {
       order: orderBy,
       limit: validLimit,
       offset: validOffset,
-      distinct: true // Importante para contar correctamente con includes
+      distinct: true
     });
 
     const totalPaginas = Math.ceil(count / validLimit);
@@ -396,7 +393,7 @@ const actualizarEstadoTarea = async (req, res, next) => {
     // Invalidar caché relacionado con esta tarea, estadísticas y lista de hijos
     invalidateTareasCache(tareaActualizada.grupo_familiar_id, tareaActualizada.asignado_a);
     invalidateStatsCache(req.user.id);
-    invalidateHijosCache(req.user.id); // Invalidar caché de hijos para actualizar contadores
+    invalidateHijosCache(req.user.id);
 
     res.json({
       success: true,
@@ -406,6 +403,23 @@ const actualizarEstadoTarea = async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+};
+
+const calcularRetraso = (tarea) => {
+  if (tarea.estado !== 'realizada' || !tarea.fecha_realizacion) {
+    return false;
+  }
+
+  const fechaProgramada = new Date(tarea.fecha);
+  if (tarea.hora) {
+    const [horas, minutos] = tarea.hora.split(':');
+    fechaProgramada.setHours(parseInt(horas) || 0, parseInt(minutos) || 0, 0, 0);
+  } else {
+    fechaProgramada.setHours(23, 59, 59, 999);
+  }
+
+  const fechaRealizacion = new Date(tarea.fecha_realizacion);
+  return fechaRealizacion > fechaProgramada;
 };
 
 /**
@@ -422,13 +436,6 @@ const actualizarEstadoTarea = async (req, res, next) => {
  */
 const obtenerEstadisticas = async (req, res, next) => {
   try {
-    if (req.user.tipo_usuario !== 'padre') {
-      return res.status(403).json({
-        success: false,
-        message: 'Solo los padres pueden ver estadísticas'
-      });
-    }
-
     const { hijo_id, periodo } = req.query;
     
     // Generar clave de caché única para esta consulta
@@ -440,49 +447,84 @@ const obtenerEstadisticas = async (req, res, next) => {
       return res.json(cached);
     }
 
-    // Obtener los grupos familiares del padre
-    const gruposPadre = await UsuarioGrupo.findAll({
-      where: { 
-        usuario_id: req.user.id, 
-        rol_en_familia: 'padre' 
-      },
-      attributes: ['grupo_familiar_id']
-    });
+    let whereClause = {};
+    let gruposFamiliarIds = [];
 
-    if (gruposPadre.length === 0) {
-      return res.json({
-        success: true,
-        data: {
-          estadisticas: {
-            total: 0,
-            realizadas: 0,
-            no_realizadas: 0,
-            pendientes: 0,
-            porcentaje_cumplimiento: 0,
-            tareas_no_realizadas: []
-          }
-        }
-      });
-    }
-
-    const gruposFamiliarIds = gruposPadre.map(g => g.grupo_familiar_id);
-    
-    // Validar que el hijo pertenezca a uno de los grupos familiares del padre
-    if (hijo_id) {
-      const hijoEnGrupo = await UsuarioGrupo.findOne({
+    if (req.user.tipo_usuario === 'padre') {
+      const gruposPadre = await UsuarioGrupo.findAll({
         where: { 
-          usuario_id: hijo_id, 
-          grupo_familiar_id: { [Op.in]: gruposFamiliarIds },
-          rol_en_familia: 'hijo'
-        }
+          usuario_id: req.user.id, 
+          rol_en_familia: 'padre' 
+        },
+        attributes: ['grupo_familiar_id']
       });
 
-      if (!hijoEnGrupo) {
-        return res.status(403).json({
-          success: false,
-          message: 'El hijo no pertenece a tu familia o no tienes permisos para ver sus estadísticas'
+      if (gruposPadre.length === 0) {
+        return res.json({
+          success: true,
+          data: {
+            estadisticas: {
+              total: 0,
+              realizadas: 0,
+              realizadas_a_tiempo: 0,
+              realizadas_con_retraso: 0,
+              no_realizadas: 0,
+              pendientes: 0,
+              porcentaje_cumplimiento: 0,
+              tareas_no_realizadas: []
+            }
+          }
         });
       }
+
+      gruposFamiliarIds = gruposPadre.map(g => g.grupo_familiar_id);
+      
+      if (hijo_id) {
+        const hijoEnGrupo = await UsuarioGrupo.findOne({
+          where: { 
+            usuario_id: hijo_id, 
+            grupo_familiar_id: { [Op.in]: gruposFamiliarIds },
+            rol_en_familia: 'hijo'
+          }
+        });
+
+        if (!hijoEnGrupo) {
+          return res.status(403).json({
+            success: false,
+            message: 'El hijo no pertenece a tu familia o no tienes permisos para ver sus estadísticas'
+          });
+        }
+        whereClause.asignado_a = hijo_id;
+      }
+    } else if (req.user.tipo_usuario === 'hijo') {
+      const gruposHijo = await UsuarioGrupo.findAll({
+        where: { 
+          usuario_id: req.user.id, 
+          rol_en_familia: 'hijo' 
+        },
+        attributes: ['grupo_familiar_id']
+      });
+
+      if (gruposHijo.length === 0) {
+        return res.json({
+          success: true,
+          data: {
+            estadisticas: {
+              total: 0,
+              realizadas: 0,
+              realizadas_a_tiempo: 0,
+              realizadas_con_retraso: 0,
+              no_realizadas: 0,
+              pendientes: 0,
+              porcentaje_cumplimiento: 0,
+              tareas_no_realizadas: []
+            }
+          }
+        });
+      }
+
+      gruposFamiliarIds = gruposHijo.map(g => g.grupo_familiar_id);
+      whereClause.asignado_a = req.user.id;
     }
 
     const fechaInicio = new Date();
@@ -494,16 +536,10 @@ const obtenerEstadisticas = async (req, res, next) => {
       fechaInicio.setMonth(fechaInicio.getMonth() - 1);
     }
 
-    let whereClause = {
-      fecha: {
+    whereClause.fecha = {
         [Op.between]: [fechaInicio.toISOString().split('T')[0], fechaFin.toISOString().split('T')[0]]
-      },
-      grupo_familiar_id: { [Op.in]: gruposFamiliarIds }
     };
-
-    if (hijo_id) {
-      whereClause.asignado_a = hijo_id;
-    }
+    whereClause.grupo_familiar_id = { [Op.in]: gruposFamiliarIds };
 
     const tareas = await Tarea.findAll({
       where: whereClause,
@@ -512,13 +548,19 @@ const obtenerEstadisticas = async (req, res, next) => {
       ]
     });
 
+    const tareasRealizadas = tareas.filter(t => t.estado === 'realizada');
+    const realizadasATiempo = tareasRealizadas.filter(t => !calcularRetraso(t));
+    const realizadasConRetraso = tareasRealizadas.filter(t => calcularRetraso(t));
+
     const estadisticas = {
       total: tareas.length,
-      realizadas: tareas.filter(t => t.estado === 'realizada').length,
+      realizadas: tareasRealizadas.length,
+      realizadas_a_tiempo: realizadasATiempo.length,
+      realizadas_con_retraso: realizadasConRetraso.length,
       no_realizadas: tareas.filter(t => t.estado === 'no_realizada').length,
       pendientes: tareas.filter(t => t.estado === 'pendiente').length,
       porcentaje_cumplimiento: tareas.length > 0 
-        ? ((tareas.filter(t => t.estado === 'realizada').length / tareas.length) * 100).toFixed(2)
+        ? ((tareasRealizadas.length / tareas.length) * 100).toFixed(2)
         : 0,
       tareas_no_realizadas: tareas
         .filter(t => t.estado === 'no_realizada')
@@ -621,7 +663,6 @@ const actualizarTarea = async (req, res, next) => {
         });
       }
 
-      // Verificar que el creador de la tarea aún pertenece al grupo (Corrección #6)
       const creadorEnGrupo = await UsuarioGrupo.findOne({
         where: {
           usuario_id: tarea.creado_por,
@@ -687,7 +728,7 @@ const actualizarTarea = async (req, res, next) => {
     // Invalidar caché relacionado con esta tarea, estadísticas y lista de hijos
     invalidateTareasCache(tareaActualizada.grupo_familiar_id, tareaActualizada.asignado_a);
     invalidateStatsCache(req.user.id);
-    invalidateHijosCache(req.user.id); // Invalidar caché de hijos para actualizar contadores
+    invalidateHijosCache(req.user.id);
 
     res.json({
       success: true,
@@ -699,12 +740,276 @@ const actualizarTarea = async (req, res, next) => {
   }
 };
 
+const obtenerEstadisticasDetalladas = async (req, res, next) => {
+  try {
+    const { hijo_id, periodo } = req.query;
+    const usuario = req.user;
+
+    let whereClause = {};
+
+    // Si hay periodo, aplicar filtro de fecha
+    if (periodo && periodo !== 'todo') {
+      const fechaInicio = new Date();
+      const fechaFin = new Date();
+
+      if (periodo === 'semanal') {
+        fechaInicio.setDate(fechaInicio.getDate() - 7);
+      } else if (periodo === 'mensual') {
+        fechaInicio.setMonth(fechaInicio.getMonth() - 1);
+      }
+
+      whereClause.fecha = {
+        [Op.between]: [fechaInicio.toISOString().split('T')[0], fechaFin.toISOString().split('T')[0]]
+      };
+    }
+
+    if (usuario.tipo_usuario === 'hijo') {
+      whereClause.asignado_a = usuario.id;
+    } else if (usuario.tipo_usuario === 'padre') {
+      const gruposPadre = await UsuarioGrupo.findAll({
+        where: { 
+          usuario_id: usuario.id, 
+          rol_en_familia: 'padre' 
+        },
+        attributes: ['grupo_familiar_id']
+      });
+
+      if (gruposPadre.length === 0) {
+        return res.json({
+          success: true,
+          data: {
+            por_dia: {},
+            tareas_repetitivas_fallidas: [],
+            desempeno_por_hijo: [],
+            dias_mas_cumplidos: [],
+            dias_no_cumplidos: []
+          }
+        });
+      }
+
+      const gruposFamiliarIds = gruposPadre.map(g => g.grupo_familiar_id);
+      whereClause.grupo_familiar_id = { [Op.in]: gruposFamiliarIds };
+
+      if (hijo_id) {
+        whereClause.asignado_a = hijo_id;
+      }
+    }
+
+    const tareas = await Tarea.findAll({
+      where: whereClause,
+      include: [
+        { model: Usuario, as: 'hijo', attributes: ['id', 'nombre', 'apellidos'] }
+      ],
+      order: [['fecha', 'ASC']]
+    });
+
+    // Análisis por día
+    const porDia = {};
+    const diasMasCumplidos = [];
+    const diasNoCumplidos = [];
+    const retrasosPorDia = {};
+
+    tareas.forEach(tarea => {
+      const fecha = tarea.fecha;
+      if (!porDia[fecha]) {
+        porDia[fecha] = { 
+          total: 0, 
+          realizadas: 0, 
+          realizadas_a_tiempo: 0,
+          realizadas_con_retraso: 0,
+          no_realizadas: 0, 
+          pendientes: 0, 
+          tareas: [] 
+        };
+      }
+      porDia[fecha].total++;
+      porDia[fecha].tareas.push({
+        id: tarea.id,
+        titulo: tarea.titulo,
+        estado: tarea.estado,
+        hijo: tarea.hijo
+      });
+
+      if (tarea.estado === 'realizada') {
+        porDia[fecha].realizadas++;
+        const tieneRetraso = calcularRetraso(tarea);
+        if (tieneRetraso) {
+          porDia[fecha].realizadas_con_retraso++;
+          if (!retrasosPorDia[fecha]) {
+            retrasosPorDia[fecha] = 0;
+          }
+          retrasosPorDia[fecha]++;
+        } else {
+          porDia[fecha].realizadas_a_tiempo++;
+        }
+      } else if (tarea.estado === 'no_realizada') {
+        porDia[fecha].no_realizadas++;
+      } else {
+        porDia[fecha].pendientes++;
+      }
+    });
+
+    // Calcular porcentajes y ordenar días
+    Object.keys(porDia).forEach(fecha => {
+      const dia = porDia[fecha];
+      dia.porcentaje_cumplimiento = dia.total > 0 
+        ? ((dia.realizadas / dia.total) * 100).toFixed(2)
+        : 0;
+
+      if (dia.realizadas > 0) {
+        diasMasCumplidos.push({
+          fecha,
+          realizadas: dia.realizadas,
+          realizadas_a_tiempo: dia.realizadas_a_tiempo,
+          realizadas_con_retraso: dia.realizadas_con_retraso,
+          total: dia.total,
+          porcentaje: parseFloat(dia.porcentaje_cumplimiento)
+        });
+      }
+
+      if (dia.no_realizadas > 0) {
+        diasNoCumplidos.push({
+          fecha,
+          no_realizadas: dia.no_realizadas,
+          total: dia.total,
+          tareas: dia.tareas.filter(t => t.estado === 'no_realizada')
+        });
+      }
+    });
+
+    diasMasCumplidos.sort((a, b) => b.realizadas - a.realizadas);
+    diasNoCumplidos.sort((a, b) => b.no_realizadas - a.no_realizadas);
+
+    // Tareas repetitivas - Análisis completo
+    const tareasRepetitivas = tareas.filter(t => 
+      t.es_repetitiva === true || t.plantilla_tarea_id !== null
+    );
+
+    const tareasRepetitivasAnalisis = [];
+    const repetitivasPorTitulo = {};
+
+    tareasRepetitivas.forEach(tarea => {
+      const titulo = tarea.titulo;
+      if (!repetitivasPorTitulo[titulo]) {
+        repetitivasPorTitulo[titulo] = { 
+          total: 0, 
+          realizadas: 0,
+          realizadas_a_tiempo: 0,
+          realizadas_con_retraso: 0,
+          no_realizadas: 0,
+          pendientes: 0,
+          tareas: [] 
+        };
+      }
+      repetitivasPorTitulo[titulo].total++;
+      repetitivasPorTitulo[titulo].tareas.push(tarea);
+      
+      if (tarea.estado === 'realizada') {
+        repetitivasPorTitulo[titulo].realizadas++;
+        const tieneRetraso = calcularRetraso(tarea);
+        if (tieneRetraso) {
+          repetitivasPorTitulo[titulo].realizadas_con_retraso++;
+        } else {
+          repetitivasPorTitulo[titulo].realizadas_a_tiempo++;
+        }
+      } else if (tarea.estado === 'no_realizada') {
+        repetitivasPorTitulo[titulo].no_realizadas++;
+      } else {
+        repetitivasPorTitulo[titulo].pendientes++;
+      }
+    });
+
+    Object.keys(repetitivasPorTitulo).forEach(titulo => {
+      const data = repetitivasPorTitulo[titulo];
+      const porcentajeExito = data.total > 0 
+        ? ((data.realizadas / data.total) * 100).toFixed(2)
+        : '0.00';
+      const porcentajeFallo = data.total > 0
+        ? ((data.no_realizadas / data.total) * 100).toFixed(2)
+        : '0.00';
+      
+      tareasRepetitivasAnalisis.push({
+        titulo,
+        total: data.total,
+        realizadas: data.realizadas,
+        realizadas_a_tiempo: data.realizadas_a_tiempo,
+        realizadas_con_retraso: data.realizadas_con_retraso,
+        no_realizadas: data.no_realizadas,
+        pendientes: data.pendientes,
+        porcentaje_exito: porcentajeExito,
+        porcentaje_fallo: porcentajeFallo,
+        tareas_fallidas: data.tareas.filter(t => t.estado === 'no_realizada')
+      });
+    });
+
+    tareasRepetitivasAnalisis.sort((a, b) => parseFloat(b.porcentaje_fallo) - parseFloat(a.porcentaje_fallo));
+
+    // Desempeño por hijo (solo para padres)
+    const desempenoPorHijo = [];
+    if (usuario.tipo_usuario === 'padre' && !hijo_id) {
+      const hijosMap = {};
+      tareas.forEach(tarea => {
+        if (tarea.hijo) {
+          const hijoId = tarea.hijo.id;
+          if (!hijosMap[hijoId]) {
+            hijosMap[hijoId] = {
+              hijo: tarea.hijo,
+              total: 0,
+              realizadas: 0,
+              no_realizadas: 0,
+              pendientes: 0
+            };
+          }
+          hijosMap[hijoId].total++;
+          if (tarea.estado === 'realizada') {
+            hijosMap[hijoId].realizadas++;
+          } else if (tarea.estado === 'no_realizada') {
+            hijosMap[hijoId].no_realizadas++;
+          } else {
+            hijosMap[hijoId].pendientes++;
+          }
+        }
+      });
+
+      Object.values(hijosMap).forEach(data => {
+        const tareasHijo = tareas.filter(t => t.hijo && t.hijo.id === data.hijo.id);
+        const realizadasHijo = tareasHijo.filter(t => t.estado === 'realizada');
+        data.realizadas_a_tiempo = realizadasHijo.filter(t => !calcularRetraso(t)).length;
+        data.realizadas_con_retraso = realizadasHijo.filter(t => calcularRetraso(t)).length;
+        
+        data.porcentaje_cumplimiento = data.total > 0
+          ? ((data.realizadas / data.total) * 100).toFixed(2)
+          : '0.00';
+        desempenoPorHijo.push(data);
+      });
+
+      desempenoPorHijo.sort((a, b) => parseFloat(b.porcentaje_cumplimiento) - parseFloat(a.porcentaje_cumplimiento));
+    }
+
+    res.json({
+      success: true,
+      data: {
+        por_dia: porDia,
+        retrasos_por_dia: retrasosPorDia,
+        tareas_repetitivas_analisis: tareasRepetitivasAnalisis,
+        tareas_repetitivas_fallidas: tareasRepetitivasAnalisis.filter(t => t.no_realizadas > 0),
+        desempeno_por_hijo: desempenoPorHijo,
+        dias_mas_cumplidos: diasMasCumplidos.slice(0, 10),
+        dias_no_cumplidos: diasNoCumplidos.slice(0, 10)
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   crearTarea,
   listarTareas,
   actualizarEstadoTarea,
   actualizarTarea,
-  obtenerEstadisticas
+  obtenerEstadisticas,
+  obtenerEstadisticasDetalladas
 };
 
 

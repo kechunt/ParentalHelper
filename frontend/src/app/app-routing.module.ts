@@ -19,6 +19,11 @@ const routes: Routes = [
     canActivate: [AuthGuard, RoleGuard],
     data: { role: 'hijo' }
   },
+  {
+    path: 'panel-admin',
+    loadChildren: () => import('./components/panel-admin/panel-admin.module').then(m => m.PanelAdminModule),
+    canActivate: [AuthGuard]
+  },
   { path: '**', redirectTo: '/login' }
 ];
 

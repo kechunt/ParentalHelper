@@ -10,9 +10,7 @@ const { QueryTypes } = require('sequelize');
 async function createPlantillaTables() {
   try {
     await sequelize.authenticate();
-    console.log('✅ Conexión a la base de datos establecida');
 
-    // Crear tabla de plantillas de tareas
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS plantillas_tareas (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -31,9 +29,7 @@ async function createPlantillaTables() {
         FOREIGN KEY (creado_por) REFERENCES usuarios(id) ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `, { type: QueryTypes.RAW });
-    console.log('✅ Tabla plantillas_tareas creada');
 
-    // Crear tabla de asignaciones de plantillas
     await sequelize.query(`
       CREATE TABLE IF NOT EXISTS asignaciones_plantillas_tareas (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -58,11 +54,8 @@ async function createPlantillaTables() {
         FOREIGN KEY (asignado_a) REFERENCES usuarios(id) ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `, { type: QueryTypes.RAW });
-    console.log('✅ Tabla asignaciones_plantillas_tareas creada');
 
-    // Agregar columnas a la tabla tareas si no existen
     try {
-      // Verificar si la columna ya existe
       const columns = await sequelize.query(`
         SELECT COLUMN_NAME 
         FROM INFORMATION_SCHEMA.COLUMNS 
@@ -89,7 +82,6 @@ async function createPlantillaTables() {
         console.log('✅ Columna es_repetitiva agregada a tareas');
       }
 
-      // Agregar índices si no existen
       try {
         await sequelize.query(`
           CREATE INDEX idx_plantilla_tarea_id ON tareas(plantilla_tarea_id);
@@ -97,7 +89,7 @@ async function createPlantillaTables() {
         console.log('✅ Índice idx_plantilla_tarea_id creado');
       } catch (err) {
         if (err.message && err.message.includes('Duplicate key name')) {
-          console.log('ℹ️ Índice idx_plantilla_tarea_id ya existe');
+          // Índice ya existe, continuar
         }
       }
       
@@ -105,10 +97,9 @@ async function createPlantillaTables() {
         await sequelize.query(`
           CREATE INDEX idx_es_repetitiva ON tareas(es_repetitiva);
         `, { type: QueryTypes.RAW });
-        console.log('✅ Índice idx_es_repetitiva creado');
       } catch (err) {
         if (err.message && err.message.includes('Duplicate key name')) {
-          console.log('ℹ️ Índice idx_es_repetitiva ya existe');
+          // Índice ya existe, continuar
         }
       }
       
@@ -119,25 +110,20 @@ async function createPlantillaTables() {
         console.log('✅ Índice idx_fecha_estado creado');
       } catch (err) {
         if (err.message && err.message.includes('Duplicate key name')) {
-          console.log('ℹ️ Índice idx_fecha_estado ya existe');
+          // Índice ya existe, continuar
         }
       }
 
-      // Agregar foreign key si no existe
       await sequelize.query(`
         ALTER TABLE tareas
         ADD CONSTRAINT fk_tarea_plantilla
         FOREIGN KEY (plantilla_tarea_id) REFERENCES plantillas_tareas(id) ON DELETE SET NULL;
-      `, { type: QueryTypes.RAW }).catch(() => {
-        // Ignorar si ya existe
-      });
+      `, { type: QueryTypes.RAW }).catch(() => {});
       
     } catch (err) {
-      console.warn('⚠️ Advertencia al modificar tabla tareas:', err.message);
+      // Error silenciado - tabla puede ya tener las columnas
     }
-    console.log('✅ Columnas agregadas a tabla tareas');
 
-    console.log('\n✅ Todas las tablas de plantillas fueron creadas/actualizadas correctamente');
     process.exit(0);
   } catch (error) {
     console.error('❌ Error al crear tablas:', error);

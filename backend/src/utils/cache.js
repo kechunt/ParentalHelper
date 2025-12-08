@@ -35,7 +35,6 @@ class MemoryCache {
       return null;
     }
 
-    // Verificar si expiró
     if (Date.now() > item.expiresAt) {
       this.cache.delete(key);
       return null;
@@ -112,10 +111,8 @@ class MemoryCache {
   }
 }
 
-// Instancia singleton del caché
 const cache = new MemoryCache();
 
-// Limpiar valores expirados cada 10 minutos
 if (typeof setInterval !== 'undefined') {
   setInterval(() => {
     cache.cleanExpired();
@@ -129,29 +126,23 @@ if (typeof setInterval !== 'undefined') {
  */
 const cacheMiddleware = (ttl = 5 * 60 * 1000, keyGenerator = null) => {
   return (req, res, next) => {
-    // Generar clave única para esta petición
     const cacheKey = keyGenerator 
       ? keyGenerator(req)
       : `cache:${req.method}:${req.originalUrl}:${JSON.stringify(req.query)}:${req.user?.id || 'anonymous'}`;
 
-    // Intentar obtener del caché
     const cached = cache.get(cacheKey);
     
     if (cached) {
       return res.json(cached);
     }
 
-    // Guardar función original de res.json
     const originalJson = res.json.bind(res);
 
-    // Interceptar la respuesta para cachearla
     res.json = function(data) {
-      // Solo cachear respuestas exitosas (success: true)
       if (data && data.success !== false) {
         cache.set(cacheKey, data, ttl);
       }
       
-      // Enviar respuesta original
       return originalJson(data);
     };
 
@@ -201,7 +192,6 @@ const invalidateTareasCache = (grupoFamiliarId = null, hijoId = null) => {
   if (hijoId) {
     cache.deleteByPattern(`tareas.*hijo.*${hijoId}`);
   }
-  // Invalidar todas las tareas si no se especifica
   if (!grupoFamiliarId && !hijoId) {
     cache.deleteByPattern('tareas');
   }

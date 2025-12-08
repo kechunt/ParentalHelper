@@ -4,14 +4,12 @@ async function seedDatabase() {
   try {
     console.log('🌱 Iniciando seed de base de datos...\n');
 
-    // Limpiar datos existentes (opcional, comentar si quieres mantener datos)
     console.log('🧹 Limpiando datos existentes...');
     await Tarea.destroy({ where: {}, force: true });
     await UsuarioGrupo.destroy({ where: {}, force: true });
     await GrupoFamiliar.destroy({ where: {}, force: true });
     await Usuario.destroy({ where: {}, force: true });
 
-    // 0. Crear usuario admin
     console.log('👑 Creando usuario administrador...');
     const admin = await Usuario.create({
       username: 'admin',
@@ -24,7 +22,6 @@ async function seedDatabase() {
       activo: true
     });
 
-    // 1. Crear usuarios padres
     console.log('👨‍👩‍👧 Creando usuarios padres...');
     const padre1 = await Usuario.create({
       email: 'padre1@example.com',
@@ -56,7 +53,6 @@ async function seedDatabase() {
       activo: true
     });
 
-    // 2. Crear grupos familiares
     console.log('🏠 Creando grupos familiares...');
     const grupo1 = await GrupoFamiliar.create({
       nombre: 'Familia Pérez',
@@ -68,7 +64,6 @@ async function seedDatabase() {
       descripcion: 'Familia de Carlos'
     });
 
-    // 3. Asociar padres a grupos
     console.log('🔗 Asociando padres a grupos...');
     await UsuarioGrupo.create({
       usuario_id: padre1.id,
@@ -88,7 +83,6 @@ async function seedDatabase() {
       rol_en_familia: 'padre'
     });
 
-    // 4. Crear usuarios hijos
     console.log('👶 Creando usuarios hijos...');
     const hijo1 = await Usuario.create({
       email: 'hijo1@example.com',
@@ -120,7 +114,6 @@ async function seedDatabase() {
       activo: true
     });
 
-    // 5. Asociar hijos a grupos
     console.log('🔗 Asociando hijos a grupos...');
     await UsuarioGrupo.create({
       usuario_id: hijo1.id,
@@ -140,10 +133,8 @@ async function seedDatabase() {
       rol_en_familia: 'hijo'
     });
 
-    // 6. Crear tareas de prueba
     console.log('📝 Creando tareas de prueba...');
     
-    // Tareas para Pedro (hijo1)
     const hoy = new Date();
     const mañana = new Date(hoy);
     mañana.setDate(mañana.getDate() + 1);
@@ -179,7 +170,6 @@ async function seedDatabase() {
       tipo_meta: 'diaria'
     });
 
-    // Tareas realizadas
     await Tarea.create({
       grupo_familiar_id: grupo1.id,
       asignado_a: hijo1.id,
@@ -195,7 +185,6 @@ async function seedDatabase() {
       tipo_meta: 'diaria'
     });
 
-    // Tareas no realizadas
     const tareaNoRealizada = await Tarea.create({
       grupo_familiar_id: grupo1.id,
       asignado_a: hijo1.id,
@@ -211,7 +200,6 @@ async function seedDatabase() {
       tipo_meta: 'diaria'
     });
 
-    // Tareas para Ana (hijo2)
     await Tarea.create({
       grupo_familiar_id: grupo1.id,
       asignado_a: hijo2.id,
@@ -270,7 +258,6 @@ async function seedDatabase() {
       tipo_meta: 'diaria'
     });
 
-    // Tareas futuras
     await Tarea.create({
       grupo_familiar_id: grupo1.id,
       asignado_a: hijo1.id,
@@ -324,7 +311,6 @@ async function seedDatabase() {
   }
 }
 
-// Ejecutar si se llama directamente
 if (require.main === module) {
   seedDatabase()
     .then(() => {

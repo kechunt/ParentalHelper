@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { body } = require('express-validator');
-const { crearTarea, listarTareas, actualizarEstadoTarea, actualizarTarea, obtenerEstadisticas } = require('../controllers/tareaController');
+const { crearTarea, listarTareas, actualizarEstadoTarea, actualizarTarea, obtenerEstadisticas, obtenerEstadisticasDetalladas } = require('../controllers/tareaController');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 
 /**
@@ -268,7 +268,8 @@ router.put('/:id',
  *       403:
  *         description: Solo padres pueden ver estadísticas
  */
-router.get('/estadisticas', authenticateToken, requireRole('padre'), obtenerEstadisticas);
+router.get('/estadisticas', authenticateToken, obtenerEstadisticas);
+router.get('/estadisticas/detalladas', authenticateToken, obtenerEstadisticasDetalladas);
 
 module.exports = router;
 

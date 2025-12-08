@@ -6,19 +6,14 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "test": "jest --coverage",
-    "test:watch": "jest --watch",
     "create-db": "node src/config/createDatabase.js",
     "init-db": "node src/config/initDatabase.js",
     "seed": "node src/config/seed.js",
-    "verify-seed": "node src/config/verifySeed.js",
-    "generate-tasks": "node src/config/generateRandomTasks.js",
-    "seed-kechunt": "node src/config/seedKechunt.js",
-    "seed-kevin": "node src/config/seedKevin.js",
-    "change-ana-password": "node src/config/changeAnaPassword.js",
-    "add-username-column": "node src/config/addUsernameColumn.js",
-    "test-auth": "node tests/testAuthEndpoints.js",
-    "generate-repetitive-tasks": "node src/jobs/generarTareasRepetitivas.js"
+    "generate-repetitive-tasks": "node src/jobs/generarTareasRepetitivas.js",
+    "backup": "node src/config/backupDatabase.js",
+    "clear-data": "node src/config/clearDatabaseData.js",
+    "backup-and-clear": "node src/config/backupAndClear.js",
+    "migrate-db-name": "node src/config/migrateDatabaseName.js"
   },
   "keywords": [
     "parental",

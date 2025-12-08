@@ -32,12 +32,10 @@ export class AuthInterceptor implements HttpInterceptor {
 
     return next.handle(request).pipe(
       catchError((error: HttpErrorResponse) => {
-        // Si es un error 401 y no es la ruta de login o refresh-token, intentar refrescar el token
         if (error.status === 401 && !request.url.includes('/login') && !request.url.includes('/refresh-token')) {
           return this.handle401Error(request, next);
         }
 
-        // Manejar otros errores
         if (error.status === 403) {
           this.notificationService.showError('No tienes permisos para realizar esta acción');
         } else if (error.status >= 500) {
@@ -68,19 +66,18 @@ export class AuthInterceptor implements HttpInterceptor {
         return this.authService.refreshAccessToken().pipe(
           switchMap((response: any) => {
             this.isRefreshing = false;
-            
+
             if (response.success && response.data.token) {
               this.refreshTokenSubject.next(response.data.token);
               return next.handle(this.addTokenHeader(request, response.data.token));
             }
 
-            // Si el refresh falla, hacer logout
             this.authService.logout();
             if (this.router.url !== '/login') {
               this.notificationService.showError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
-              this.router.navigate(['/login'], { 
+              this.router.navigate(['/login'], {
                 queryParams: { expired: 'true' },
-                replaceUrl: true 
+                replaceUrl: true
               });
             }
             return throwError(() => new Error('Token refresh failed'));
@@ -90,29 +87,27 @@ export class AuthInterceptor implements HttpInterceptor {
             this.authService.logout();
             if (this.router.url !== '/login') {
               this.notificationService.showError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
-              this.router.navigate(['/login'], { 
+              this.router.navigate(['/login'], {
                 queryParams: { expired: 'true' },
-                replaceUrl: true 
+                replaceUrl: true
               });
             }
             return throwError(() => err);
           })
         );
       } else {
-        // No hay refresh token, hacer logout
         this.isRefreshing = false;
         this.authService.logout();
         if (this.router.url !== '/login') {
           this.notificationService.showError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
-          this.router.navigate(['/login'], { 
+          this.router.navigate(['/login'], {
             queryParams: { expired: 'true' },
-            replaceUrl: true 
+            replaceUrl: true
           });
         }
         return throwError(() => new Error('No refresh token available'));
       }
     } else {
-      // Si ya se está refrescando, esperar a que termine y usar el nuevo token
       return this.refreshTokenSubject.pipe(
         filter(token => token !== null),
         take(1),

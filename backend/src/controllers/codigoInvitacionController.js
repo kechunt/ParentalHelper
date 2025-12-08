@@ -71,11 +71,8 @@ const listarCodigos = async (req, res, next) => {
       order: [['createdAt', 'DESC']]
     });
 
-    // Corregir códigos marcados como usados pero sin usuario asignado
-    // (esto puede pasar si hubo un error durante el registro)
     for (const codigo of codigos) {
       if (codigo.usado && !codigo.usado_por) {
-        // Si está marcado como usado pero no tiene usuario, corregirlo
         await codigo.update({ usado: false, fecha_uso: null });
         codigo.usado = false;
         codigo.fecha_uso = null;
@@ -95,11 +92,8 @@ const validarCodigo = async (req, res, next) => {
   try {
     const { codigo } = req.params;
 
-    // Normalizar código: eliminar espacios y convertir a mayúsculas
     const codigoNormalizado = codigo ? codigo.toString().trim().toUpperCase() : '';
 
-    // Usar validador centralizado de código de invitación
-    // No especificamos tipo esperado para permitir validar cualquier tipo
     const validacion = await validarCodigoInvitacion(codigoNormalizado, null, true);
 
     if (!validacion.valido) {

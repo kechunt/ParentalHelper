@@ -5,12 +5,10 @@
 
 const { v4: uuidv4 } = require('uuid');
 
-// Si uuid no está disponible, usar un método alternativo simple
 const generateId = () => {
   if (typeof uuidv4 === 'function') {
     return uuidv4();
   }
-  // Fallback simple si uuid no está disponible
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
     const r = Math.random() * 16 | 0;
     const v = c === 'x' ? r : (r & 0x3 | 0x8);

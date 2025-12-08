@@ -16,7 +16,6 @@ const crearPlantilla = async (req, res, next) => {
       });
     }
 
-    // Obtener el grupo familiar del padre
     const grupoPadre = await UsuarioGrupo.findOne({
       where: { 
         usuario_id: req.user.id, 
@@ -67,7 +66,6 @@ const listarPlantillas = async (req, res, next) => {
       });
     }
 
-    // Obtener los grupos familiares del padre
     const gruposPadre = await UsuarioGrupo.findAll({
       where: { 
         usuario_id: req.user.id, 
@@ -378,7 +376,6 @@ const buscarPlantillas = async (req, res, next) => {
       });
     }
 
-    // Obtener los grupos familiares del padre
     const gruposPadre = await UsuarioGrupo.findAll({
       where: { 
         usuario_id: req.user.id, 
@@ -555,7 +552,6 @@ const listarAsignaciones = async (req, res, next) => {
       });
     }
 
-    // Obtener los grupos familiares del padre
     const gruposPadre = await UsuarioGrupo.findAll({
       where: { 
         usuario_id: req.user.id, 

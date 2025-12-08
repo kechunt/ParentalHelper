@@ -41,19 +41,18 @@ const generateRefreshToken = () => {
  * @param {Object} req.body - Datos del usuario
  * @param {string} [req.body.username] - Nombre de usuario (opcional)
  * @param {string} req.body.email - Email del usuario
- * @param {string} req.body.password - Contraseña (mínimo 6 caracteres)
+ * @param {string} req.body.password - Contrase?a (m?nimo 6 caracteres)
  * @param {string} req.body.nombre - Nombre del usuario
  * @param {string} [req.body.apellidos] - Apellidos (opcional)
  * @param {string} req.body.tipo_usuario - Tipo de usuario ('padre' o 'hijo')
  * @param {string} [req.body.fecha_nacimiento] - Fecha de nacimiento (ISO 8601) (opcional)
- * @param {number} [req.body.padre_tutor_id] - ID del padre/tutor (solo para hijos, opcional si hay código de invitación)
- * @param {string} [req.body.codigo_invitacion] - Código de invitación (solo para hijos, opcional si hay padre_tutor_id)
+ * @param {number} [req.body.padre_tutor_id] - ID del padre/tutor (solo para hijos, opcional si hay c?digo de invitaci?n)
+ * @param {string} [req.body.codigo_invitacion] - C?digo de invitaci?n (solo para hijos, opcional si hay padre_tutor_id)
  * @param {Object} res - Response object
  * @param {Function} next - Next middleware function
  * @returns {Promise<void>}
  */
 const register = async (req, res, next) => {
-  // Crear transacción para asegurar consistencia de datos
   const transaction = await sequelize.transaction();
   
   try {
@@ -62,17 +61,15 @@ const register = async (req, res, next) => {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Errores de validación',
+        message: 'Errores de validaci?n',
         errors: errors.array()
       });
     }
 
     const { username, email, password, nombre, apellidos, tipo_usuario, fecha_nacimiento, padre_tutor_id, codigo_invitacion } = req.body;
 
-    // Normalizar email antes de validar (Corrección #4)
     const emailNormalizado = email.trim().toLowerCase();
 
-    // Validar fecha de nacimiento (Corrección #3)
     if (fecha_nacimiento) {
       const fechaNac = new Date(fecha_nacimiento);
       const hoy = new Date();
@@ -81,7 +78,7 @@ const register = async (req, res, next) => {
         await transaction.rollback();
         return res.status(400).json({
           success: false,
-          message: 'La fecha de nacimiento no es válida'
+          message: 'La fecha de nacimiento no es v?lida'
         });
       }
       
@@ -93,7 +90,6 @@ const register = async (req, res, next) => {
         });
       }
       
-      // Validar que no sea muy antigua (más de 150 años)
       const fechaLimite = new Date();
       fechaLimite.setFullYear(fechaLimite.getFullYear() - 150);
       if (fechaNac < fechaLimite) {
@@ -105,7 +101,6 @@ const register = async (req, res, next) => {
       }
     }
 
-    // Validar existencia con email normalizado
     const usuarioExistenteEmail = await Usuario.findOne({ 
       where: { email: emailNormalizado },
       transaction 
@@ -114,7 +109,7 @@ const register = async (req, res, next) => {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'El email ya está registrado'
+        message: 'El email ya est? registrado'
       });
     }
 
@@ -128,7 +123,7 @@ const register = async (req, res, next) => {
         await transaction.rollback();
         return res.status(400).json({
           success: false,
-          message: 'El nombre de usuario ya está en uso'
+          message: 'El nombre de usuario ya est? en uso'
         });
       }
     }
@@ -137,20 +132,20 @@ const register = async (req, res, next) => {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'La contraseña debe tener al menos 6 caracteres'
+        message: 'La contrase?a debe tener al menos 6 caracteres'
       });
     }
 
-    // Validación: Los padres no necesitan ni deben usar códigos de invitación
+    // Validaci?n: Los padres no necesitan ni deben usar c?digos de invitaci?n
     if (tipo_usuario === 'padre' && codigo_invitacion) {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Los padres no requieren código de invitación. El código de invitación solo es para hijos.'
+        message: 'Los padres no requieren c?digo de invitaci?n. El c?digo de invitaci?n solo es para hijos.'
       });
     }
 
-    // Validación: Los padres no deben tener padre_tutor_id
+    // Validaci?n: Los padres no deben tener padre_tutor_id
     if (tipo_usuario === 'padre' && padre_tutor_id) {
       await transaction.rollback();
       return res.status(400).json({
@@ -159,12 +154,12 @@ const register = async (req, res, next) => {
       });
     }
 
-    // Validación: Los hijos requieren código de invitación o padre tutor
+    // Validaci?n: Los hijos requieren c?digo de invitaci?n o padre tutor
     if (tipo_usuario === 'hijo' && !padre_tutor_id && !codigo_invitacion) {
       await transaction.rollback();
       return res.status(400).json({
         success: false,
-        message: 'Los hijos deben tener un padre tutor asignado o un código de invitación'
+        message: 'Los hijos deben tener un padre tutor asignado o un c?digo de invitaci?n'
       });
     }
 
@@ -174,16 +169,13 @@ const register = async (req, res, next) => {
 
     if (tipo_usuario === 'hijo') {
       if (codigo_invitacion) {
-        // Normalizar código: eliminar espacios y convertir a mayúsculas
         const codigoNormalizado = codigo_invitacion.toString().trim().toUpperCase();
         
-        // Validar código con bloqueo para prevenir concurrencia (Corrección #2)
-        // Usar transacción para asegurar consistencia
         const { Transaction } = require('sequelize');
         codigoInvitacion = await CodigoInvitacion.findOne({
           where: { codigo: codigoNormalizado },
           include: [{ model: Usuario, as: 'padre' }],
-          lock: Transaction.LOCK.UPDATE, // Bloqueo para prevenir uso concurrente
+          lock: Transaction.LOCK.UPDATE,
           transaction
         });
 
@@ -191,16 +183,15 @@ const register = async (req, res, next) => {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: 'Código de invitación no encontrado'
+            message: 'C?digo de invitaci?n no encontrado'
           });
         }
 
-        // Verificar validaciones del código
         if (!codigoInvitacion.activo) {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: 'Este código de invitación ha sido revocado'
+            message: 'Este c?digo de invitaci?n ha sido revocado'
           });
         }
 
@@ -208,7 +199,7 @@ const register = async (req, res, next) => {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: 'Este código de invitación ya fue utilizado'
+            message: 'Este c?digo de invitaci?n ya fue utilizado'
           });
         }
 
@@ -216,7 +207,7 @@ const register = async (req, res, next) => {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: 'Este código de invitación ha expirado'
+            message: 'Este c?digo de invitaci?n ha expirado'
           });
         }
 
@@ -224,7 +215,7 @@ const register = async (req, res, next) => {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: 'Este código de invitación no es para hijos'
+            message: 'Este c?digo de invitaci?n no es para hijos'
           });
         }
 
@@ -234,7 +225,7 @@ const register = async (req, res, next) => {
           await transaction.rollback();
           return res.status(400).json({
             success: false,
-            message: 'El padre asociado al código no existe'
+            message: 'El padre asociado al c?digo no existe'
           });
         }
       } else if (padre_tutor_id) {
@@ -267,10 +258,8 @@ const register = async (req, res, next) => {
       }
     }
 
-    // Normalizar username: eliminar espacios y convertir a minúsculas si se proporciona
     const usernameNormalizado = username ? username.trim().toLowerCase() : null;
 
-    // Crear usuario dentro de la transacción
     const nuevoUsuario = await Usuario.create({
       username: usernameNormalizado,
       email: emailNormalizado,
@@ -284,7 +273,7 @@ const register = async (req, res, next) => {
     if (tipo_usuario === 'padre') {
       grupoFamiliar = await GrupoFamiliar.create({
         nombre: `Familia de ${nombre.trim()}`,
-        descripcion: 'Grupo familiar creado automáticamente'
+        descripcion: 'Grupo familiar creado autom?ticamente'
       }, { transaction });
 
       await UsuarioGrupo.create({
@@ -300,14 +289,12 @@ const register = async (req, res, next) => {
       }, { transaction });
 
       if (codigoInvitacion) {
-        // Marcar código como usado dentro de la transacción
         await codigoInvitacion.update({
           usado: true,
           usado_por: nuevoUsuario.id,
           fecha_uso: new Date()
         }, { transaction });
         
-        // Invalidar caché de hijos del padre para que se actualice la lista
         if (padreTutor) {
           invalidateHijosCache(padreTutor.id);
         }
@@ -338,7 +325,6 @@ const register = async (req, res, next) => {
       } : null
     };
 
-    // Confirmar transacción - todos los cambios se aplican juntos
     await transaction.commit();
 
     res.status(201).json({
@@ -351,19 +337,18 @@ const register = async (req, res, next) => {
       }
     });
   } catch (error) {
-    // Si hay error, hacer rollback de toda la transacción
     await transaction.rollback();
     next(error);
   }
 };
 
 /**
- * Iniciar sesión con email/username y contraseña
+ * Iniciar sesi?n con email/username y contrase?a
  * @param {Object} req - Request object
  * @param {Object} req.body - Credenciales de login
  * @param {string} [req.body.email] - Email del usuario (opcional si hay username)
  * @param {string} [req.body.username] - Nombre de usuario (opcional si hay email)
- * @param {string} req.body.password - Contraseña
+ * @param {string} req.body.password - Contrase?a
  * @param {Object} res - Response object
  * @param {Function} next - Next middleware function
  * @returns {Promise<void>}
@@ -374,7 +359,7 @@ const login = async (req, res, next) => {
     if (!errors.isEmpty()) {
       return res.status(400).json({
         success: false,
-        message: 'Errores de validación',
+        message: 'Errores de validaci?n',
         errors: errors.array()
       });
     }
@@ -385,7 +370,7 @@ const login = async (req, res, next) => {
     if (!loginIdentifier || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Email o nombre de usuario y contraseña requeridos'
+        message: 'Email o nombre de usuario y contrase?a requeridos'
       });
     }
 
@@ -401,7 +386,7 @@ const login = async (req, res, next) => {
     if (!usuario) {
       return res.status(401).json({
         success: false,
-        message: 'Credenciales inválidas'
+        message: 'Credenciales inv?lidas'
       });
     }
 
@@ -409,7 +394,7 @@ const login = async (req, res, next) => {
     if (!passwordValido) {
       return res.status(401).json({
         success: false,
-        message: 'Credenciales inválidas'
+        message: 'Credenciales inv?lidas'
       });
     }
 
@@ -471,7 +456,7 @@ const login = async (req, res, next) => {
 /**
  * Obtener el perfil del usuario autenticado
  * @param {Object} req - Request object
- * @param {Object} req.user - Usuario autenticado (agregado por middleware de autenticación)
+ * @param {Object} req.user - Usuario autenticado (agregado por middleware de autenticaci?n)
  * @param {number} req.user.id - ID del usuario
  * @param {Object} res - Response object
  * @param {Function} next - Next middleware function
@@ -525,7 +510,7 @@ const refreshToken = async (req, res, next) => {
     if (!refreshTokenRecord) {
       return res.status(401).json({
         success: false,
-        message: 'Refresh token inválido'
+        message: 'Refresh token inv?lido'
       });
     }
 
@@ -553,9 +538,9 @@ const refreshToken = async (req, res, next) => {
 };
 
 /**
- * Solicitar recuperación de contraseña (envía email con token)
+ * Solicitar recuperaci?n de contrase?a (env?a email con token)
  * @param {Object} req - Request object
- * @param {Object} req.body - Datos de recuperación
+ * @param {Object} req.body - Datos de recuperaci?n
  * @param {string} req.body.email - Email del usuario
  * @param {Object} res - Response object
  * @param {Function} next - Next middleware function
@@ -577,7 +562,7 @@ const forgotPassword = async (req, res, next) => {
     if (!usuario) {
       return res.json({
         success: true,
-        message: 'Si el email existe, recibirás instrucciones para restablecer tu contraseña'
+        message: 'Si el email existe, recibir?s instrucciones para restablecer tu contrase?a'
       });
     }
 
@@ -606,7 +591,7 @@ const forgotPassword = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: 'Si el email existe, recibirás instrucciones para restablecer tu contraseña'
+      message: 'Si el email existe, recibir?s instrucciones para restablecer tu contrase?a'
     });
   } catch (error) {
     next(error);
@@ -614,11 +599,11 @@ const forgotPassword = async (req, res, next) => {
 };
 
 /**
- * Restablecer contraseña usando token de recuperación
+ * Restablecer contrase?a usando token de recuperaci?n
  * @param {Object} req - Request object
  * @param {Object} req.body - Datos de restablecimiento
- * @param {string} req.body.token - Token de recuperación
- * @param {string} req.body.newPassword - Nueva contraseña (mínimo 6 caracteres)
+ * @param {string} req.body.token - Token de recuperaci?n
+ * @param {string} req.body.newPassword - Nueva contrase?a (m?nimo 6 caracteres)
  * @param {Object} res - Response object
  * @param {Function} next - Next middleware function
  * @returns {Promise<void>}
@@ -630,18 +615,17 @@ const resetPassword = async (req, res, next) => {
     if (!token || !newPassword) {
       return res.status(400).json({
         success: false,
-        message: 'Token y nueva contraseña requeridos'
+        message: 'Token y nueva contrase?a requeridos'
       });
     }
 
     if (newPassword.length < 6) {
       return res.status(400).json({
         success: false,
-        message: 'La contraseña debe tener al menos 6 caracteres'
-      });
-    }
+        message: 'La contrase?a debe tener al menos 6 caracteres'
+    });
+  }
 
-    // Buscar token de reset
     const resetRecord = await PasswordReset.findOne({
       where: { token, used: false },
       include: [{ model: Usuario, as: 'usuario' }]
@@ -650,7 +634,7 @@ const resetPassword = async (req, res, next) => {
     if (!resetRecord) {
       return res.status(400).json({
         success: false,
-        message: 'Token inválido o ya utilizado'
+        message: 'Token inv?lido o ya utilizado'
       });
     }
 
@@ -661,17 +645,16 @@ const resetPassword = async (req, res, next) => {
       });
     }
 
-    // Actualizar contraseña
+    // Actualizar contrase?a
     const usuario = resetRecord.usuario;
     usuario.password = newPassword;
     await usuario.save();
 
-    // Marcar token como usado
     await resetRecord.update({ used: true });
 
     res.json({
       success: true,
-      message: 'Contraseña restablecida exitosamente'
+      message: 'Contrase?a restablecida exitosamente'
     });
   } catch (error) {
     next(error);

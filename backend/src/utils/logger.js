@@ -6,7 +6,6 @@
 const winston = require('winston');
 const path = require('path');
 
-// Definir niveles de log personalizados
 const levels = {
   error: 0,
   warn: 1,
@@ -15,7 +14,6 @@ const levels = {
   debug: 4
 };
 
-// Definir colores para cada nivel
 const colors = {
   error: 'red',
   warn: 'yellow',
@@ -24,10 +22,8 @@ const colors = {
   debug: 'blue'
 };
 
-// Aplicar colores a winston
 winston.addColors(colors);
 
-// Formato para desarrollo (con colores)
 const developmentFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   winston.format.colorize({ all: true }),
@@ -36,28 +32,22 @@ const developmentFormat = winston.format.combine(
   )
 );
 
-// Formato para producción (JSON estructurado)
 const productionFormat = winston.format.combine(
   winston.format.timestamp(),
   winston.format.errors({ stack: true }),
   winston.format.json()
 );
 
-// Determinar formato según entorno
 const format = process.env.NODE_ENV === 'production' ? productionFormat : developmentFormat;
 
-// Crear transportes (dónde se guardan los logs)
 const transports = [
-  // Consola (siempre activa)
   new winston.transports.Console({
     format: format
   })
 ];
 
-// En producción, agregar archivo de logs
 if (process.env.NODE_ENV === 'production') {
   transports.push(
-    // Archivo para errores
     new winston.transports.File({
       filename: path.join(__dirname, '../../logs/error.log'),
       level: 'error',
@@ -65,7 +55,6 @@ if (process.env.NODE_ENV === 'production') {
       maxsize: 5242880, // 5MB
       maxFiles: 5
     }),
-    // Archivo para todos los logs
     new winston.transports.File({
       filename: path.join(__dirname, '../../logs/combined.log'),
       format: productionFormat,
@@ -75,17 +64,14 @@ if (process.env.NODE_ENV === 'production') {
   );
 }
 
-// Crear instancia del logger
 const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
   levels,
   format,
   transports,
-  // No salir del proceso en errores
   exitOnError: false
 });
 
-// Métodos auxiliares para logging estructurado
 logger.logRequest = (req) => {
   logger.http(`${req.method} ${req.originalUrl}`, {
     correlationId: req.correlationId,

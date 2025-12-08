@@ -23,7 +23,7 @@ export class AuthService {
       tap(response => {
         if (response.success) {
           this.setAuthData(
-            response.data.usuario, 
+            response.data.usuario,
             response.data.token,
             response.data.refreshToken
           );
@@ -33,17 +33,16 @@ export class AuthService {
   }
 
   login(data: LoginRequest): Observable<AuthResponse> {
-    // Si el campo contiene @, enviar como email, sino como username
     const loginIdentifier = (data.email || data.username || '').toString();
-    const loginData = loginIdentifier.includes('@') 
+    const loginData = loginIdentifier.includes('@')
       ? { email: loginIdentifier, password: data.password }
       : { username: loginIdentifier, password: data.password };
-    
+
     return this.http.post<AuthResponse>(`${this.apiUrl}/auth/login`, loginData).pipe(
       tap(response => {
-        if (response.success) {
+        if (response.success && response.data) {
           this.setAuthData(
-            response.data.usuario, 
+            response.data.usuario,
             response.data.token,
             response.data.refreshToken
           );
@@ -88,11 +87,18 @@ export class AuthService {
   }
 
   getCurrentUser(): Usuario | null {
+    const stored = this.getStoredUser();
+    if (stored) {
+      this.currentUserSubject.next(stored);
+      return stored;
+    }
     return this.currentUserSubject.value;
   }
 
   isAuthenticated(): boolean {
-    return !!this.getToken();
+    const token = this.getToken();
+    const user = this.getCurrentUser();
+    return !!token && !!user;
   }
 
   isPadre(): boolean {
@@ -103,6 +109,11 @@ export class AuthService {
   isHijo(): boolean {
     const user = this.getCurrentUser();
     return user?.tipo_usuario === 'hijo';
+  }
+
+  isAdmin(): boolean {
+    const user = this.getCurrentUser();
+    return user?.username === 'admin' || user?.email === 'admin@controlparental.com';
   }
 
   private setAuthData(usuario: Usuario, token: string, refreshToken?: string): void {

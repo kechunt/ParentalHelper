@@ -13,6 +13,8 @@ export interface Tarea {
   fecha_realizacion?: string;
   alerta_minutos_antes?: number;
   tipo_meta?: 'diaria' | 'semanal';
+  plantilla_tarea_id?: number;
+  es_repetitiva?: boolean;
   hijo?: {
     id: number;
     nombre: string;
@@ -35,6 +37,7 @@ export interface CrearTareaRequest {
   duracion_minutos?: number;
   alerta_minutos_antes?: number;
   tipo_meta?: 'diaria' | 'semanal';
+  es_repetitiva?: boolean;
 }
 
 export interface ActualizarTareaRequest {
@@ -45,6 +48,8 @@ export interface ActualizarTareaRequest {
 export interface Estadisticas {
   total: number;
   realizadas: number;
+  realizadas_a_tiempo: number;
+  realizadas_con_retraso: number;
   no_realizadas: number;
   pendientes: number;
   porcentaje_cumplimiento: string;

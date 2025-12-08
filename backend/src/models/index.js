@@ -9,8 +9,11 @@ const Auditoria = require('./Auditoria');
 const CodigoInvitacion = require('./CodigoInvitacion');
 const PlantillaTarea = require('./PlantillaTarea');
 const AsignacionPlantillaTarea = require('./AsignacionPlantillaTarea');
+const SolicitudProrroga = require('./SolicitudProrroga');
+const SolicitudRevision = require('./SolicitudRevision');
+const Meta = require('./Meta');
+const RecordatorioPadre = require('./RecordatorioPadre');
 
-// Definir relaciones
 Usuario.belongsToMany(GrupoFamiliar, {
   through: UsuarioGrupo,
   foreignKey: 'usuario_id',
@@ -25,7 +28,11 @@ GrupoFamiliar.belongsToMany(Usuario, {
   as: 'miembros'
 });
 
-// Relaciones para UsuarioGrupo
+GrupoFamiliar.hasMany(UsuarioGrupo, {
+  foreignKey: 'grupo_familiar_id',
+  as: 'relacionesUsuarioGrupo'
+});
+
 UsuarioGrupo.belongsTo(Usuario, {
   foreignKey: 'usuario_id',
   as: 'usuario'
@@ -66,7 +73,6 @@ Usuario.hasMany(Tarea, {
   as: 'tareasCreadas'
 });
 
-// Relaciones para RefreshToken
 RefreshToken.belongsTo(Usuario, {
   foreignKey: 'usuario_id',
   as: 'usuario'
@@ -77,7 +83,6 @@ Usuario.hasMany(RefreshToken, {
   as: 'refreshTokens'
 });
 
-// Relaciones para PasswordReset
 PasswordReset.belongsTo(Usuario, {
   foreignKey: 'usuario_id',
   as: 'usuario'
@@ -88,7 +93,6 @@ Usuario.hasMany(PasswordReset, {
   as: 'passwordResets'
 });
 
-// Relaciones para Auditoria
 Auditoria.belongsTo(Usuario, {
   foreignKey: 'usuario_id',
   as: 'usuario'
@@ -99,7 +103,6 @@ Usuario.hasMany(Auditoria, {
   as: 'auditoria'
 });
 
-// Relaciones para CodigoInvitacion
 CodigoInvitacion.belongsTo(Usuario, {
   foreignKey: 'padre_id',
   as: 'padre'
@@ -120,7 +123,6 @@ Usuario.hasMany(CodigoInvitacion, {
   as: 'codigosUsados'
 });
 
-// Relaciones para PlantillaTarea
 PlantillaTarea.belongsTo(GrupoFamiliar, {
   foreignKey: 'grupo_familiar_id',
   as: 'grupo'
@@ -141,7 +143,6 @@ Usuario.hasMany(PlantillaTarea, {
   as: 'plantillasCreadas'
 });
 
-// Relaciones para AsignacionPlantillaTarea
 AsignacionPlantillaTarea.belongsTo(PlantillaTarea, {
   foreignKey: 'plantilla_tarea_id',
   as: 'plantilla'
@@ -162,7 +163,6 @@ Usuario.hasMany(AsignacionPlantillaTarea, {
   as: 'asignacionesPlantillas'
 });
 
-// Relación entre Tarea y PlantillaTarea
 Tarea.belongsTo(PlantillaTarea, {
   foreignKey: 'plantilla_tarea_id',
   as: 'plantilla'
@@ -171,6 +171,96 @@ Tarea.belongsTo(PlantillaTarea, {
 PlantillaTarea.hasMany(Tarea, {
   foreignKey: 'plantilla_tarea_id',
   as: 'tareasGeneradas'
+});
+
+SolicitudProrroga.belongsTo(Tarea, {
+  foreignKey: 'tarea_id',
+  as: 'tarea'
+});
+
+SolicitudProrroga.belongsTo(Usuario, {
+  foreignKey: 'hijo_id',
+  as: 'hijo'
+});
+
+Tarea.hasMany(SolicitudProrroga, {
+  foreignKey: 'tarea_id',
+  as: 'solicitudesProrroga'
+});
+
+Usuario.hasMany(SolicitudProrroga, {
+  foreignKey: 'hijo_id',
+  as: 'solicitudesProrroga'
+});
+
+SolicitudRevision.belongsTo(Tarea, {
+  foreignKey: 'tarea_id',
+  as: 'tarea'
+});
+
+SolicitudRevision.belongsTo(Usuario, {
+  foreignKey: 'hijo_id',
+  as: 'hijo'
+});
+
+Tarea.hasMany(SolicitudRevision, {
+  foreignKey: 'tarea_id',
+  as: 'solicitudesRevision'
+});
+
+Usuario.hasMany(SolicitudRevision, {
+  foreignKey: 'hijo_id',
+  as: 'solicitudesRevision'
+});
+
+Meta.belongsTo(Usuario, {
+  foreignKey: 'hijo_id',
+  as: 'hijo'
+});
+
+Meta.belongsTo(GrupoFamiliar, {
+  foreignKey: 'grupo_familiar_id',
+  as: 'grupo'
+});
+
+Usuario.hasMany(Meta, {
+  foreignKey: 'hijo_id',
+  as: 'metas'
+});
+
+GrupoFamiliar.hasMany(Meta, {
+  foreignKey: 'grupo_familiar_id',
+  as: 'metas'
+});
+
+RecordatorioPadre.belongsTo(Usuario, {
+  foreignKey: 'padre_id',
+  as: 'padre'
+});
+
+RecordatorioPadre.belongsTo(Usuario, {
+  foreignKey: 'hijo_id',
+  as: 'hijo'
+});
+
+RecordatorioPadre.belongsTo(GrupoFamiliar, {
+  foreignKey: 'grupo_familiar_id',
+  as: 'grupo'
+});
+
+Usuario.hasMany(RecordatorioPadre, {
+  foreignKey: 'padre_id',
+  as: 'recordatoriosCreados'
+});
+
+Usuario.hasMany(RecordatorioPadre, {
+  foreignKey: 'hijo_id',
+  as: 'recordatoriosRecibidos'
+});
+
+GrupoFamiliar.hasMany(RecordatorioPadre, {
+  foreignKey: 'grupo_familiar_id',
+  as: 'recordatorios'
 });
 
 module.exports = {
@@ -184,5 +274,9 @@ module.exports = {
   Auditoria,
   CodigoInvitacion,
   PlantillaTarea,
-  AsignacionPlantillaTarea
+  AsignacionPlantillaTarea,
+  SolicitudProrroga,
+  SolicitudRevision,
+  Meta,
+  RecordatorioPadre
 };

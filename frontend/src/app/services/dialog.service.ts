@@ -4,7 +4,7 @@ import Swal, { SweetAlertOptions, SweetAlertResult } from 'sweetalert2';
 /**
  * Servicio para mostrar diálogos modernos usando SweetAlert2
  * Reemplaza los diálogos nativos alert(), confirm() y prompt()
- * 
+ *
  * Nota: SweetAlert2 está configurado en angular.json como allowedCommonJsDependencies
  */
 @Injectable({
@@ -43,8 +43,8 @@ export class DialogService {
    * @returns Promise<string | null> - El texto ingresado o null si se cancela
    */
   async prompt(
-    message: string, 
-    title: string = 'Entrada', 
+    message: string,
+    title: string = 'Entrada',
     placeholder: string = 'Escribe aquí...',
     defaultValue: string = ''
   ): Promise<string | null> {

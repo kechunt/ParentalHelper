@@ -2,11 +2,9 @@ const { sequelize } = require('../models');
 
 async function initDatabase() {
   try {
-    // Autenticar conexión
     await sequelize.authenticate();
     console.log('✅ Conexión a MySQL establecida correctamente.');
 
-    // Sincronizar modelos (crear tablas si no existen)
     await sequelize.sync({ alter: false, force: false });
     console.log('✅ Tablas sincronizadas con la base de datos.');
     
@@ -17,7 +15,6 @@ async function initDatabase() {
   }
 }
 
-// Ejecutar si se llama directamente
 if (require.main === module) {
   initDatabase()
     .then((success) => {

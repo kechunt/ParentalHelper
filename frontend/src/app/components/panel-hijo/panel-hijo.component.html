@@ -1,50 +1,188 @@
 <div class="panel-container">
   <header class="panel-header">
     <div class="header-content">
-      <h1>Mis Tareas</h1>
+      <h1>Panel de Hijo</h1>
       <div class="user-info">
-        <span>Hola, {{ usuario?.nombre }}</span>
+        <span>Bienvenido, {{ usuario?.nombre }}</span>
         <button (click)="logout()" class="btn-logout" aria-label="Cerrar sesión">Cerrar Sesión</button>
       </div>
     </div>
   </header>
 
   <div class="panel-content">
-    <!-- Filtros -->
-    <section class="filtros-section">
-      <h2>Filtrar Tareas</h2>
-      <div class="filtros">
-        <button 
-          [class.active]="filtroEstado === ''"
-          (click)="filtrarPorEstado('')"
-          aria-label="Mostrar todas las tareas">
-          Todas
+    <!-- Estadísticas -->
+    <section class="stats-section">
+      <div class="stats-header">
+        <h2>Estadísticas</h2>
+      </div>
+      <div class="period-toggle">
+        <div class="period-buttons">
+          <button
+            [class.active]="periodoEstadisticas === 'semanal'"
+            (click)="cambiarPeriodo('semanal')"
+            aria-label="Ver estadísticas semanales">
+            Semanal
+          </button>
+          <button
+            [class.active]="periodoEstadisticas === 'mensual'"
+            (click)="cambiarPeriodo('mensual')"
+            aria-label="Ver estadísticas mensuales">
+            Mensual
+          </button>
+        </div>
+        <button (click)="abrirDetallesEstadisticas()" class="btn-detalles" aria-label="Ver detalles de estadísticas">
+          📊 Detalles
         </button>
-        <button 
-          [class.active]="filtroEstado === 'pendiente'"
-          (click)="filtrarPorEstado('pendiente')"
-          aria-label="Filtrar tareas pendientes">
-          Pendientes
-        </button>
-        <button 
-          [class.active]="filtroEstado === 'realizada'"
-          (click)="filtrarPorEstado('realizada')"
-          aria-label="Filtrar tareas realizadas">
-          Realizadas
-        </button>
-        <button 
-          [class.active]="filtroEstado === 'no_realizada'"
-          (click)="filtrarPorEstado('no_realizada')"
-          aria-label="Filtrar tareas no realizadas">
-          No Realizadas
-        </button>
+      </div>
+
+      <div *ngIf="isLoadingEstadisticas" class="loading-state">
+        <p>Cargando estadísticas...</p>
+      </div>
+
+      <div *ngIf="!isLoadingEstadisticas && estadisticas" class="stats-grid">
+        <div class="stat-card">
+          <h3>Total</h3>
+          <p class="stat-value">{{ estadisticas.total }}</p>
+        </div>
+        <div class="stat-card success">
+          <h3>Realizadas</h3>
+          <p class="stat-value">{{ estadisticas.realizadas }}</p>
+        </div>
+        <div class="stat-card warning" *ngIf="estadisticas.realizadas_con_retraso > 0">
+          <h3>Realizadas con Retraso</h3>
+          <p class="stat-value">{{ estadisticas.realizadas_con_retraso || 0 }}</p>
+        </div>
+        <div class="stat-card danger">
+          <h3>No Realizadas</h3>
+          <p class="stat-value">{{ estadisticas.no_realizadas }}</p>
+        </div>
+        <div class="stat-card">
+          <h3>Cumplimiento</h3>
+          <p class="stat-value">{{ estadisticas.porcentaje_cumplimiento }}%</p>
+        </div>
       </div>
     </section>
 
-    <!-- Lista de Tareas Ordenadas por Horario -->
+    <!-- Mi Meta -->
+    <section class="meta-section">
+      <div class="stats-header">
+        <h2>🎯 Mi Meta</h2>
+      </div>
+
+      <div *ngIf="isLoadingMeta" class="loading-state">
+        <p>⏳ Cargando meta...</p>
+      </div>
+
+      <div *ngIf="!isLoadingMeta && !metaActual" class="empty-state">
+        <p>📭 No tienes una meta asignada actualmente</p>
+        <p class="empty-state-subtitle">Tu padre puede crear una meta para ti desde su panel</p>
+      </div>
+
+      <div *ngIf="!isLoadingMeta && metaActual" class="meta-card-container">
+        <div class="meta-card">
+          <div class="meta-header-card">
+            <h3 class="meta-titulo-card">{{ metaActual.titulo }}</h3>
+            <span *ngIf="(metaActual.porcentaje_actual || 0) >= metaActual.porcentaje_requerido" class="badge-completada-card">✅ Cumplida</span>
+            <span *ngIf="(metaActual.porcentaje_actual || 0) < metaActual.porcentaje_requerido" class="badge-en-progreso-card">⏳ En Progreso</span>
+          </div>
+
+          <div class="meta-content-card">
+            <div class="meta-info-row">
+              <div class="meta-info-item">
+                <span class="meta-label">🏆 Premio:</span>
+                <span class="meta-value">{{ metaActual.premio }}</span>
+              </div>
+              <div class="meta-info-item">
+                <span class="meta-label">📅 Período:</span>
+                <span class="meta-value">{{ formatearFechaSimple(metaActual.fecha_inicio) }} - {{ formatearFechaSimple(metaActual.fecha_fin) }}</span>
+              </div>
+            </div>
+
+            <div class="meta-progreso-section">
+              <div class="meta-progreso-header">
+                <span class="meta-progreso-label">Progreso Actual:</span>
+                <span class="meta-progreso-value">{{ metaActual.porcentaje_actual || 0 }}%</span>
+                <span class="meta-progreso-separator">/</span>
+                <span class="meta-progreso-requerido">{{ metaActual.porcentaje_requerido }}%</span>
+              </div>
+              <div class="progreso-bar-container-meta">
+                <div class="progreso-bar-meta"
+                     [style.width.%]="metaActual.porcentaje_actual || 0"
+                     [class.completada]="(metaActual.porcentaje_actual || 0) >= metaActual.porcentaje_requerido">
+                  <span class="progreso-text-meta">{{ metaActual.porcentaje_actual || 0 }}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filtros -->
+    <section class="filtros-section">
+      <h2>Filtrar Tareas</h2>
+      <div class="filtros-superior">
+        <div class="filtros-estado">
+          <button
+            [class.active]="filtroEstado === ''"
+            (click)="filtrarPorEstado('')"
+            class="btn-filtro"
+            aria-label="Mostrar todas las tareas">
+            Todas
+          </button>
+          <button
+            [class.active]="filtroEstado === 'pendiente'"
+            (click)="filtrarPorEstado('pendiente')"
+            class="btn-filtro"
+            aria-label="Filtrar tareas pendientes">
+            Pendientes
+          </button>
+          <button
+            [class.active]="filtroEstado === 'realizada'"
+            (click)="filtrarPorEstado('realizada')"
+            class="btn-filtro"
+            aria-label="Filtrar tareas realizadas">
+            Realizadas
+          </button>
+          <button
+            [class.active]="filtroEstado === 'no_realizada'"
+            (click)="filtrarPorEstado('no_realizada')"
+            class="btn-filtro"
+            aria-label="Filtrar tareas no realizadas">
+            No Realizadas
+          </button>
+        </div>
+
+        <div class="filtros-periodo-tareas">
+          <label>Período:</label>
+          <div class="filtros-buttons">
+            <button
+              [class.active]="periodoTareas === 'dia'"
+              (click)="cambiarPeriodoTareas('dia')"
+              class="btn-filtro-periodo">
+              Día
+            </button>
+            <button
+              [class.active]="periodoTareas === 'semana'"
+              (click)="cambiarPeriodoTareas('semana')"
+              class="btn-filtro-periodo">
+              Semana
+            </button>
+            <button
+              [class.active]="periodoTareas === 'mes'"
+              (click)="cambiarPeriodoTareas('mes')"
+              class="btn-filtro-periodo">
+              Mes
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mis Tareas Asignadas -->
     <section class="tareas-section">
       <h2>Mis Tareas Asignadas</h2>
-      
+
       <div *ngIf="isLoading" class="loading-state">
         <p>Cargando tareas...</p>
       </div>
@@ -53,68 +191,431 @@
         <p>No tienes tareas asignadas</p>
       </div>
 
-      <!-- Agrupar tareas por fecha -->
-      <div *ngIf="!isLoading && tareas.length > 0" class="tareas-por-fecha">
-        <ng-container *ngFor="let grupoFecha of agruparTareasPorFecha()">
-          <div class="fecha-grupo">
-            <h3 class="fecha-titulo">{{ formatearFecha(grupoFecha.fecha) }}</h3>
-            
-            <div class="tareas-list">
-              <div *ngFor="let tarea of grupoFecha.tareas" class="tarea-card" [class]="'tarea-' + tarea.estado">
-                <div class="tarea-header">
-                  <div class="tarea-titulo-hora">
-                    <h3>{{ tarea.titulo }}</h3>
-                    <span class="hora-badge">
-                      🕐 {{ formatearHora(tarea.hora) }}
-                    </span>
-                  </div>
-                  <span class="estado-badge" [class]="'badge-' + tarea.estado">
-                    {{ getEstadoTexto(tarea.estado) }}
-                  </span>
-                </div>
-                
-                <p *ngIf="tarea.descripcion" class="tarea-descripcion">{{ tarea.descripcion }}</p>
-                
-                <div class="tarea-info">
-                  <div class="info-item">
-                    <strong>Duración:</strong> 
-                    <span>{{ tarea.duracion_minutos || 'No especificada' }} minutos</span>
-                  </div>
-                  <div *ngIf="tarea.fecha_realizacion" class="info-item">
-                    <strong>Completada el:</strong> 
-                    <span>{{ formatearFechaHora(tarea.fecha_realizacion) }}</span>
-                  </div>
-                </div>
-
-                <div *ngIf="tarea.comentario_hijo" class="comentario-hijo">
-                  <strong>Mi comentario:</strong> 
-                  <p>{{ tarea.comentario_hijo }}</p>
-                </div>
-
-                <!-- Acciones para tareas pendientes -->
-                <div *ngIf="tarea.estado === 'pendiente'" class="tarea-acciones">
-                  <button 
-                    (click)="actualizarEstadoTarea(tarea, 'realizada')" 
-                    [disabled]="isUpdatingTarea && updatingTareaId === tarea.id"
-                    class="btn-success"
-                    [attr.aria-label]="'Marcar tarea ' + tarea.titulo + ' como realizada'">
-                    <span *ngIf="isUpdatingTarea && updatingTareaId === tarea.id">⏳ Actualizando...</span>
-                    <span *ngIf="!(isUpdatingTarea && updatingTareaId === tarea.id)">✅ Marcar como Realizada</span>
+      <!-- Tabla de Tareas -->
+      <div *ngIf="!isLoading && tareas.length > 0" class="tareas-table-container">
+        <table class="tareas-table">
+          <thead>
+            <tr>
+              <th>Tarea</th>
+              <th>Fecha</th>
+              <th>Hora</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let tarea of tareas" [class]="'tarea-row-' + tarea.estado">
+              <td>
+                <strong class="tarea-titulo-clickeable" (click)="abrirDetalleTarea(tarea)">{{ tarea.titulo }}</strong>
+                <div *ngIf="tarea.descripcion" class="tarea-descripcion-table">{{ tarea.descripcion }}</div>
+              </td>
+              <td>{{ formatearFechaSimple(tarea.fecha) }}</td>
+              <td>{{ formatearHora(tarea.hora) }}</td>
+              <td>
+                <span class="estado-badge-table" [class]="'badge-' + tarea.estado">
+                  {{ getEstadoTexto(tarea.estado) }}
+                </span>
+              </td>
+              <td>
+                <div class="acciones-tabla">
+                  <button (click)="abrirDetalleTarea(tarea)" class="btn-detalles-small" aria-label="Ver detalles">
+                    👁️ Detalles
                   </button>
-                  <button 
-                    (click)="actualizarEstadoTarea(tarea, 'no_realizada')" 
+                  <button
+                    *ngIf="tarea.estado === 'pendiente'"
+                    (click)="abrirModalProrroga(tarea)"
+                    class="btn-warning-small"
+                    aria-label="Solicitar prórroga">
+                    ⏰ Solicitar Tiempo
+                  </button>
+                  <button
+                    *ngIf="tarea.estado === 'pendiente'"
+                    (click)="actualizarEstadoTarea(tarea, 'realizada')"
                     [disabled]="isUpdatingTarea && updatingTareaId === tarea.id"
-                    class="btn-danger"
-                    [attr.aria-label]="'Marcar tarea ' + tarea.titulo + ' como no realizada'">
-                    <span *ngIf="isUpdatingTarea && updatingTareaId === tarea.id">⏳ Actualizando...</span>
-                    <span *ngIf="!(isUpdatingTarea && updatingTareaId === tarea.id)">❌ No Pude Realizarla</span>
+                    class="btn-success-small"
+                    aria-label="Marcar como realizada">
+                    ✅ Realizada
+                  </button>
+                  <button
+                    *ngIf="tarea.estado === 'pendiente'"
+                    (click)="actualizarEstadoTarea(tarea, 'no_realizada')"
+                    [disabled]="isUpdatingTarea && updatingTareaId === tarea.id"
+                    class="btn-danger-small"
+                    aria-label="Marcar como no realizada">
+                    ❌ No Realizada
+                  </button>
+                  <button
+                    *ngIf="tarea.estado === 'realizada' || tarea.estado === 'no_realizada'"
+                    (click)="abrirModalRevision(tarea)"
+                    class="btn-info-small"
+                    aria-label="Solicitar revisión">
+                    🔄 Solicitar Revisión
                   </button>
                 </div>
-              </div>
-            </div>
-          </div>
-        </ng-container>
+              </td>
+            </tr>
+            <tr *ngIf="tareas.length === 0">
+              <td colspan="5" class="empty-row">
+                No hay tareas para mostrar
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
+
+    <!-- Gamificación -->
+    <section *ngIf="puntosEstrellas" class="gamificacion-section">
+      <div class="stats-header">
+        <h2>🎮 Mi Progreso</h2>
+      </div>
+
+      <div class="gamificacion-grid">
+        <div class="gamificacion-card puntos">
+          <div class="gamificacion-icon">⭐</div>
+          <div class="gamificacion-info">
+            <h3>Puntos Totales</h3>
+            <p class="gamificacion-value">{{ puntosEstrellas.puntos_totales }}</p>
+            <span class="gamificacion-subtitle">Esta semana: {{ puntosEstrellas.puntos_semana_actual }}</span>
+          </div>
+        </div>
+
+        <div class="gamificacion-card estrellas">
+          <div class="gamificacion-icon">🌟</div>
+          <div class="gamificacion-info">
+            <h3>Estrellas</h3>
+            <p class="gamificacion-value">{{ puntosEstrellas.estrellas_totales }}</p>
+            <span class="gamificacion-subtitle">Esta semana: {{ puntosEstrellas.estrellas_semana_actual }}</span>
+          </div>
+        </div>
+
+        <div class="gamificacion-card racha">
+          <div class="gamificacion-icon">🔥</div>
+          <div class="gamificacion-info">
+            <h3>Racha Actual</h3>
+            <p class="gamificacion-value">{{ puntosEstrellas.racha_actual }}</p>
+            <span class="gamificacion-subtitle">Mejor: {{ puntosEstrellas.mejor_racha }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logros -->
+      <div *ngIf="puntosEstrellas.logros_desbloqueados.length > 0" class="logros-section">
+        <h3>🏆 Logros Desbloqueados</h3>
+        <div class="logros-grid">
+          <div *ngFor="let logro of puntosEstrellas.logros_desbloqueados" class="logro-card desbloqueado">
+            <span class="logro-icon">{{ logro.icono }}</span>
+            <div class="logro-info">
+              <h4>{{ logro.nombre }}</h4>
+              <p>{{ logro.descripcion }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comparación Semanal -->
+      <div *ngIf="comparacionSemanal" class="comparacion-section">
+        <h3>📊 Comparación Semanal</h3>
+        <div class="comparacion-card" [class.mejora]="comparacionSemanal.mejora.tendencia === 'mejora'"
+             [class.empeora]="comparacionSemanal.mejora.tendencia === 'empeora'">
+          <div class="comparacion-item">
+            <span class="comparacion-label">Semana Actual</span>
+            <span class="comparacion-value">{{ comparacionSemanal.semana_actual.porcentaje }}%</span>
+          </div>
+          <div class="comparacion-item">
+            <span class="comparacion-label">Semana Anterior</span>
+            <span class="comparacion-value">{{ comparacionSemanal.semana_anterior.porcentaje }}%</span>
+          </div>
+          <div class="comparacion-item diferencia">
+            <span class="comparacion-label">Diferencia</span>
+            <span class="comparacion-value" [class.positiva]="comparacionSemanal.mejora.porcentaje > 0"
+                  [class.negativa]="comparacionSemanal.mejora.porcentaje < 0">
+              {{ comparacionSemanal.mejora.porcentaje > 0 ? '+' : '' }}{{ comparacionSemanal.mejora.porcentaje.toFixed(1) }}%
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recordatorios -->
+    <section *ngIf="recordatoriosPadre.length > 0" class="recordatorios-section">
+      <div class="stats-header">
+        <h2>📋 Recordatorio</h2>
+      </div>
+
+      <div *ngFor="let recordatorio of recordatoriosPadre" class="recordatorio-card padre">
+        <div class="recordatorio-icon">💬</div>
+        <div class="recordatorio-content">
+          <h3>Recordatorio o Mensaje de Motivación</h3>
+          <p>{{ recordatorio.mensaje }}</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal de Detalles de Tarea -->
+  <div *ngIf="mostrarDetalleTarea && tareaDetalle" class="detalle-tarea-overlay" (click)="cerrarDetalleTarea()">
+    <div class="detalle-tarea-modal" (click)="$event.stopPropagation()">
+      <div class="detalle-tarea-header">
+        <h2>📋 Detalles de Tarea</h2>
+        <button (click)="cerrarDetalleTarea()" class="btn-close-white" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="detalle-tarea-content">
+        <div class="detalle-tarea-info">
+          <div class="info-row">
+            <strong>Título:</strong>
+            <span>{{ tareaDetalle.titulo }}</span>
+          </div>
+          <div class="info-row" *ngIf="tareaDetalle.descripcion">
+            <strong>Descripción:</strong>
+            <span>{{ tareaDetalle.descripcion }}</span>
+          </div>
+          <div class="info-row">
+            <strong>Fecha:</strong>
+            <span>{{ formatearFecha(tareaDetalle.fecha) }}</span>
+          </div>
+          <div class="info-row" *ngIf="tareaDetalle.hora">
+            <strong>Hora:</strong>
+            <span>{{ formatearHora(tareaDetalle.hora) }}</span>
+          </div>
+          <div class="info-row" *ngIf="tareaDetalle.duracion_minutos">
+            <strong>Duración:</strong>
+            <span>{{ tareaDetalle.duracion_minutos }} minutos</span>
+          </div>
+          <div class="info-row">
+            <strong>Estado:</strong>
+            <span class="estado-badge-table" [class]="'badge-' + tareaDetalle.estado">
+              {{ getEstadoTexto(tareaDetalle.estado) }}
+            </span>
+          </div>
+          <div class="info-row" *ngIf="tareaDetalle.comentario_hijo">
+            <strong>Mi comentario:</strong>
+            <span>{{ tareaDetalle.comentario_hijo }}</span>
+          </div>
+        </div>
+
+        <div class="detalle-tarea-actions">
+          <button *ngIf="tareaDetalle.estado === 'pendiente'" (click)="actualizarEstadoTarea(tareaDetalle, 'realizada')" class="btn-primary">
+            ✅ Marcar como Realizada
+          </button>
+          <button *ngIf="tareaDetalle.estado === 'pendiente'" (click)="actualizarEstadoTarea(tareaDetalle, 'no_realizada')" class="btn-danger">
+            ❌ No Pude Realizarla
+          </button>
+          <button (click)="cerrarDetalleTarea()" class="btn-secondary">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Detalles de Estadísticas -->
+  <div *ngIf="mostrarDetallesEstadisticas" class="detalles-estadisticas-overlay" (click)="cerrarDetallesEstadisticas()">
+    <div class="detalles-estadisticas-modal" (click)="$event.stopPropagation()">
+      <div class="detalles-estadisticas-header">
+        <h2>📊 Detalles de Estadísticas</h2>
+        <button (click)="cerrarDetallesEstadisticas()" class="btn-close-white" aria-label="Cerrar">✕</button>
+      </div>
+
+      <!-- Filtros de Estadísticas Detalladas -->
+      <div class="detalles-estadisticas-filtros">
+        <div class="filtros-periodo">
+          <label>Período:</label>
+          <div class="filtros-buttons">
+            <button
+              [class.active]="periodoDetallesEstadisticas === 'semanal'"
+              (click)="cambiarPeriodoDetalles('semanal')"
+              class="btn-filtro-periodo">
+              Semana
+            </button>
+            <button
+              [class.active]="periodoDetallesEstadisticas === 'mensual'"
+              (click)="cambiarPeriodoDetalles('mensual')"
+              class="btn-filtro-periodo">
+              Mes
+            </button>
+            <button
+              [class.active]="periodoDetallesEstadisticas === 'todo'"
+              (click)="cambiarPeriodoDetalles('todo')"
+              class="btn-filtro-periodo">
+              Todo el Tiempo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="isLoadingDetallesEstadisticas" class="loading-state">
+        <p>⏳ Cargando estadísticas detalladas...</p>
+      </div>
+
+      <div *ngIf="!isLoadingDetallesEstadisticas && estadisticasDetalladas" class="detalles-estadisticas-content">
+        <!-- Gráfica de Realización por Día -->
+        <div class="grafica-section">
+          <h3>Realización de Tareas por Día</h3>
+          <canvas id="graficaPorDia"></canvas>
+        </div>
+
+        <!-- Gráfica de Retrasos por Día -->
+        <div *ngIf="tieneRetrasosPorDia()" class="grafica-section">
+          <h3>⏰ Retrasos por Día</h3>
+          <canvas id="graficaRetrasos"></canvas>
+        </div>
+
+        <!-- Días Más Cumplidos -->
+        <div class="dias-cumplidos-section">
+          <h3>⭐ Días Más Cumplidos</h3>
+          <div class="table-container">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Realizadas</th>
+                  <th>A Tiempo</th>
+                  <th>Con Retraso</th>
+                  <th>Total</th>
+                  <th>Porcentaje</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let dia of estadisticasDetalladas.dias_mas_cumplidos">
+                  <td>{{ formatearFechaSimple(dia.fecha) }}</td>
+                  <td><span class="badge-success">{{ dia.realizadas }}</span></td>
+                  <td><span class="badge-success">{{ dia.realizadas_a_tiempo || 0 }}</span></td>
+                  <td><span class="badge-warning" *ngIf="dia.realizadas_con_retraso > 0">{{ dia.realizadas_con_retraso || 0 }}</span><span *ngIf="dia.realizadas_con_retraso === 0">0</span></td>
+                  <td>{{ dia.total }}</td>
+                  <td><strong class="text-success">{{ dia.porcentaje }}%</strong></td>
+                </tr>
+                <tr *ngIf="estadisticasDetalladas.dias_mas_cumplidos?.length === 0">
+                  <td colspan="6" class="empty-row">No hay datos disponibles</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Días No Cumplidos -->
+        <div class="dias-no-cumplidos-section">
+          <h3>⚠️ Días No Cumplidos</h3>
+          <div class="table-container">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tareas No Realizadas</th>
+                  <th>Total Tareas</th>
+                  <th>Detalles</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let dia of estadisticasDetalladas.dias_no_cumplidos" class="error-row">
+                  <td>{{ formatearFechaSimple(dia.fecha) }}</td>
+                  <td><span class="badge-danger">{{ dia.no_realizadas }}</span></td>
+                  <td>{{ dia.total }}</td>
+                  <td>
+                    <span *ngFor="let tarea of dia.tareas" class="tarea-badge">
+                      {{ tarea.titulo }}
+                    </span>
+                  </td>
+                </tr>
+                <tr *ngIf="estadisticasDetalladas.dias_no_cumplidos?.length === 0">
+                  <td colspan="4" class="empty-row">No hay datos disponibles</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tareas Repetitivas Fallidas -->
+        <div *ngIf="estadisticasDetalladas.tareas_repetitivas_fallidas?.length > 0" class="repetitivas-fallidas-section">
+          <h3>🔄 Tareas Repetitivas con Más Fallos</h3>
+          <div class="table-container">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th>Tarea</th>
+                  <th>Fallos</th>
+                  <th>Total Ocurrencias</th>
+                  <th>% Fallo</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let repetitiva of estadisticasDetalladas.tareas_repetitivas_fallidas" class="warning-row">
+                  <td><strong>{{ repetitiva.titulo }}</strong></td>
+                  <td><span class="badge-danger">{{ repetitiva.fallos }}</span></td>
+                  <td>{{ repetitiva.total }}</td>
+                  <td><strong class="text-danger">{{ repetitiva.porcentaje_fallo }}%</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Solicitar Prórroga -->
+  <div *ngIf="mostrarModalProrroga && tareaParaProrroga" class="modal-overlay" (click)="cerrarModalProrroga()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>⏰ Solicitar Prórroga</h2>
+        <button (click)="cerrarModalProrroga()" class="btn-close-white" aria-label="Cerrar">✕</button>
+      </div>
+      <form [formGroup]="prorrogaForm" (ngSubmit)="crearSolicitudProrroga()">
+        <div class="form-group">
+          <label>Tarea:</label>
+          <p><strong>{{ tareaParaProrroga.titulo }}</strong></p>
+          <p>Fecha actual: {{ formatearFecha(tareaParaProrroga.fecha) }} - {{ formatearHora(tareaParaProrroga.hora) }}</p>
+        </div>
+        <div class="form-group">
+          <label>Nueva Fecha *</label>
+          <input type="date" formControlName="nueva_fecha" class="form-input">
+        </div>
+        <div class="form-group">
+          <label>Nueva Hora *</label>
+          <input type="time" formControlName="nueva_hora" class="form-input">
+        </div>
+        <div class="form-group">
+          <label>Justificación *</label>
+          <textarea formControlName="justificacion" rows="4" class="form-input" placeholder="Explica por qué necesitas más tiempo..."></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="button" (click)="cerrarModalProrroga()" class="btn-secondary">Cancelar</button>
+          <button type="submit" [disabled]="prorrogaForm.invalid" class="btn-primary">Enviar Solicitud</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal de Solicitar Revisión -->
+  <div *ngIf="mostrarModalRevision && tareaParaRevision" class="modal-overlay" (click)="cerrarModalRevision()">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>🔄 Solicitar Revisión</h2>
+        <button (click)="cerrarModalRevision()" class="btn-close-white" aria-label="Cerrar">✕</button>
+      </div>
+      <form [formGroup]="revisionForm" (ngSubmit)="crearSolicitudRevision()">
+        <div class="form-group">
+          <label>Tarea:</label>
+          <p><strong>{{ tareaParaRevision.titulo }}</strong></p>
+          <p>Estado actual: {{ getEstadoTexto(tareaParaRevision.estado) }}</p>
+        </div>
+        <div class="form-group">
+          <label>Cambiar estado a *</label>
+          <select formControlName="nuevo_estado" class="form-input">
+            <option value="realizada">Realizada</option>
+            <option value="no_realizada">No Realizada</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Justificación *</label>
+          <textarea formControlName="justificacion" rows="4" class="form-input" placeholder="Explica por qué quieres cambiar el estado de la tarea..."></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="button" (click)="cerrarModalRevision()" class="btn-secondary">Cancelar</button>
+          <button type="submit" [disabled]="revisionForm.invalid" class="btn-primary">Enviar Solicitud</button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>

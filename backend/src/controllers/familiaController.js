@@ -7,12 +7,10 @@ const obtenerMiFamilia = async (req, res, next) => {
     const usuario = req.user;
     const { limit_miembros } = req.query;
 
-    // Límite opcional de miembros (por defecto sin límite, máximo 500)
     const limiteMiembros = limit_miembros 
       ? Math.min(Math.max(1, parseInt(limit_miembros)), 500) 
       : null;
 
-    // Obtener todos los grupos familiares a los que pertenece el usuario
     const gruposUsuario = await UsuarioGrupo.findAll({
       where: { usuario_id: usuario.id },
       include: [{ 
@@ -22,11 +20,8 @@ const obtenerMiFamilia = async (req, res, next) => {
       }]
     });
 
-    // Si el usuario no tiene grupos familiares, verificar si es padre y debería tener uno
     if (gruposUsuario.length === 0) {
-      // Si es padre, podría haber un problema - debería tener al menos un grupo familiar
       if (usuario.tipo_usuario === 'padre') {
-        // Intentar encontrar o crear grupo familiar (solo si no existe ninguno)
         const grupoExistente = await GrupoFamiliar.findOne({
           include: [{
             model: UsuarioGrupo,
@@ -37,7 +32,6 @@ const obtenerMiFamilia = async (req, res, next) => {
         });
 
         if (!grupoExistente) {
-          // Crear grupo familiar para el padre si no existe
           const nuevoGrupo = await GrupoFamiliar.create({
             nombre: `Familia de ${usuario.nombre}`,
             descripcion: 'Grupo familiar creado automáticamente'
@@ -88,7 +82,6 @@ const obtenerMiFamilia = async (req, res, next) => {
         }
       }
 
-      // Si no tiene grupos y no es padre (o no se pudo crear), devolver vacío
       return res.json({
         success: true,
         data: {
@@ -100,10 +93,8 @@ const obtenerMiFamilia = async (req, res, next) => {
       });
     }
 
-    // Obtener todos los grupos a los que pertenece el usuario
     const grupoIds = gruposUsuario.map(ug => ug.grupo_familiar_id);
 
-    // Obtener todos los miembros de esos grupos
     const miembrosGrupos = await UsuarioGrupo.findAll({
       where: { grupo_familiar_id: { [Op.in]: grupoIds } },
       include: [
@@ -132,7 +123,6 @@ const obtenerMiFamilia = async (req, res, next) => {
 
     // Procesar miembros y agrupar por tipo
     miembrosGrupos.forEach(miembro => {
-      // Verificar que el usuario y grupo existen (seguridad)
       if (!miembro.usuario || !miembro.GrupoFamiliar) {
         return; // Saltar miembros inválidos
       }
@@ -152,7 +142,6 @@ const obtenerMiFamilia = async (req, res, next) => {
 
       // Agrupar por tipo de usuario
       if (miembro.usuario.tipo_usuario === 'hijo') {
-        // Usar Map para evitar duplicados
         if (!hijosMap.has(miembro.usuario.id)) {
           hijosMap.set(miembro.usuario.id, usuarioData);
         }
@@ -176,7 +165,6 @@ const obtenerMiFamilia = async (req, res, next) => {
     let padres = Array.from(padresMap.values());
     const grupos = Array.from(gruposMap.values());
 
-    // Aplicar límite a miembros si se especifica
     if (limiteMiembros !== null) {
       const miembrosTotales = [...padres, ...hijos];
       if (miembrosTotales.length > limiteMiembros) {
@@ -222,7 +210,6 @@ const agregarHijo = async (req, res, next) => {
       });
     }
 
-    // Verificar que el padre pertenece al grupo
     const padreEnGrupo = await UsuarioGrupo.findOne({
       where: {
         usuario_id: padre.id,
@@ -246,7 +233,6 @@ const agregarHijo = async (req, res, next) => {
       });
     }
 
-    // Verificar que no esté ya en el grupo
     const yaEnGrupo = await UsuarioGrupo.findOne({
       where: {
         usuario_id: hijo_id,
@@ -271,7 +257,6 @@ const agregarHijo = async (req, res, next) => {
       attributes: ['id', 'nombre', 'apellidos', 'email', 'tipo_usuario', 'fecha_nacimiento']
     });
 
-    // Invalidar caché relacionado con hijos del padre
     invalidateHijosCache(padre.id);
 
     res.json({
@@ -296,7 +281,6 @@ const agregarPareja = async (req, res, next) => {
       });
     }
 
-    // Verificar que el padre pertenece al grupo
     const padreEnGrupo = await UsuarioGrupo.findOne({
       where: {
         usuario_id: padre.id,
@@ -320,7 +304,6 @@ const agregarPareja = async (req, res, next) => {
       });
     }
 
-    // Verificar que no esté ya en el grupo
     const yaEnGrupo = await UsuarioGrupo.findOne({
       where: {
         usuario_id: pareja_id,
@@ -345,7 +328,6 @@ const agregarPareja = async (req, res, next) => {
       attributes: ['id', 'nombre', 'apellidos', 'email', 'tipo_usuario']
     });
 
-    // Invalidar caché relacionado con la familia
     invalidateHijosCache(padre.id);
 
     res.json({
@@ -423,7 +405,6 @@ const obtenerHijosDePadre = async (req, res, next) => {
     // Generar clave de caché única para este padre
     const cacheKey = `hijos:padre:${padre.id}`;
     
-    // Intentar obtener del caché
     const cached = cache.get(cacheKey);
     if (cached) {
       return res.json(cached);
@@ -564,13 +545,11 @@ const obtenerTareasDeTodosLosHijos = async (req, res, next) => {
     // Generar clave de caché única para este padre
     const cacheKey = `tareas:todos:hijos:padre:${padre.id}`;
     
-    // Intentar obtener del caché
     const cached = cache.get(cacheKey);
     if (cached) {
       return res.json(cached);
     }
 
-    // Obtener grupos familiares del padre
     const gruposPadre = await UsuarioGrupo.findAll({
       where: { usuario_id: padre.id, rol_en_familia: 'padre' },
       attributes: ['grupo_familiar_id']
@@ -585,7 +564,6 @@ const obtenerTareasDeTodosLosHijos = async (req, res, next) => {
 
     const grupoIds = gruposPadre.map(g => g.grupo_familiar_id);
 
-    // Obtener todos los hijos del padre
     const hijosGrupos = await UsuarioGrupo.findAll({
       where: {
         grupo_familiar_id: { [Op.in]: grupoIds },
@@ -605,7 +583,6 @@ const obtenerTareasDeTodosLosHijos = async (req, res, next) => {
       });
     }
 
-    // Obtener todas las tareas de todos los hijos en UNA SOLA consulta
     const todasLasTareas = await Tarea.findAll({
       where: {
         asignado_a: { [Op.in]: hijosIds },

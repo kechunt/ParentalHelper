@@ -3,7 +3,6 @@ require('dotenv').config();
 
 async function createDatabase() {
   try {
-    // Conectar sin especificar base de datos
     const connection = await mysql.createConnection({
       host: process.env.DB_HOST || 'localhost',
       port: process.env.DB_PORT || 3306,
@@ -11,11 +10,9 @@ async function createDatabase() {
       password: process.env.DB_PASSWORD || ''
     });
 
-    const dbName = process.env.DB_NAME || 'control_parental';
+    const dbName = process.env.DB_NAME || 'parentalhelper';
     
-    // Crear base de datos si no existe
     await connection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-    console.log(`✅ Base de datos '${dbName}' creada o ya existe.`);
     
     await connection.end();
     return true;
@@ -25,7 +22,6 @@ async function createDatabase() {
   }
 }
 
-// Ejecutar si se llama directamente
 if (require.main === module) {
   createDatabase().then(() => process.exit(0)).catch(() => process.exit(1));
 }

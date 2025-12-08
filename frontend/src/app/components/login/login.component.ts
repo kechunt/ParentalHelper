@@ -33,7 +33,6 @@ export class LoginComponent implements OnInit {
       password: ['', [Validators.required, Validators.minLength(6)]]
     });
 
-    // Validación en tiempo real para login
     this.loginForm.valueChanges.subscribe(() => {
       if (this.loginForm.valid) {
         this.errorMessage = '';
@@ -51,7 +50,6 @@ export class LoginComponent implements OnInit {
       codigo_invitacion: ['']
     });
 
-    // Validación en tiempo real para registro
     this.registerForm.valueChanges.subscribe(() => {
       if (this.registerForm.valid) {
         this.errorMessage = '';
@@ -63,12 +61,10 @@ export class LoginComponent implements OnInit {
     this.route.queryParams.subscribe(params => {
       if (params['invite']) {
         this.codigoInvitacion = params['invite'];
-        // Cuando viene código por query params, establecer como hijo automáticamente
-        this.registerForm.patchValue({ 
+        this.registerForm.patchValue({
           codigo_invitacion: params['invite'],
           tipo_usuario: 'hijo'
         });
-        // Deshabilitar el select cuando hay código de invitación desde query params
         const tipoUsuarioControl = this.registerForm.get('tipo_usuario');
         if (tipoUsuarioControl && !tipoUsuarioControl.disabled) {
           tipoUsuarioControl.disable({ emitEvent: false });
@@ -81,22 +77,16 @@ export class LoginComponent implements OnInit {
       }
     });
 
-    // Validación en tiempo real del código de invitación - Solo cuando el tipo es 'hijo'
     this.registerForm.get('codigo_invitacion')?.valueChanges.subscribe(codigo => {
       const tipoUsuario = this.registerForm.get('tipo_usuario')?.value;
-      
-      // Solo procesar código si el tipo es 'hijo'
+
       if (tipoUsuario === 'hijo') {
         if (codigo && codigo.trim().length >= 6) {
           this.validarCodigoInvitacion(codigo);
         } else {
           this.padreInfo = null;
-          if (codigo && codigo.length > 0 && codigo.length < 6) {
-            // Código demasiado corto
-          }
         }
       } else {
-        // Si el tipo es 'padre', limpiar cualquier código ingresado
         if (codigo && codigo.trim().length > 0) {
           this.registerForm.patchValue({ codigo_invitacion: '' }, { emitEvent: false });
           this.padreInfo = null;
@@ -108,9 +98,8 @@ export class LoginComponent implements OnInit {
     // Validación: Cuando cambia el tipo de usuario
     this.registerForm.get('tipo_usuario')?.valueChanges.subscribe(tipoUsuario => {
       const codigoControl = this.registerForm.get('codigo_invitacion');
-      
+
       if (tipoUsuario === 'padre') {
-        // Si cambia a padre, limpiar código de invitación y habilitar el select
         if (codigoControl?.value) {
           this.registerForm.patchValue({ codigo_invitacion: '' }, { emitEvent: false });
           this.padreInfo = null;
@@ -167,7 +156,7 @@ export class LoginComponent implements OnInit {
 
     // Normalizar código: eliminar espacios y convertir a mayúsculas
     const codigoNormalizado = codigo.trim().toUpperCase();
-    
+
     this.validandoCodigo = true;
     this.codigoInvitacionService.validarCodigo(codigoNormalizado).subscribe({
       next: (response) => {
@@ -206,21 +195,25 @@ export class LoginComponent implements OnInit {
     this.authService.login(loginData).subscribe({
       next: (response) => {
         if (response.success) {
+          this.isLoading = false;
           this.notificationService.showSuccess('¡Bienvenido de nuevo!');
           const user = response.data.usuario;
-          if (user.tipo_usuario === 'padre') {
-            this.router.navigate(['/panel-padre']);
-          } else {
-            this.router.navigate(['/panel-hijo']);
-          }
+          setTimeout(() => {
+            if (user.username === 'admin' || user.email === 'admin@controlparental.com') {
+              this.router.navigate(['/panel-admin']);
+            } else if (user.tipo_usuario === 'padre') {
+              this.router.navigate(['/panel-padre']);
+            } else if (user.tipo_usuario === 'hijo') {
+              this.router.navigate(['/panel-hijo']);
+            } else {
+              this.router.navigate(['/login']);
+            }
+          }, 100);
         }
       },
       error: (error) => {
         this.errorMessage = error.error?.message || 'Error al iniciar sesión';
         this.notificationService.showHttpError(error);
-        this.isLoading = false;
-      },
-      complete: () => {
         this.isLoading = false;
       }
     });
@@ -236,7 +229,7 @@ export class LoginComponent implements OnInit {
 
     // Normalizar código de invitación si existe
     const formData = { ...this.registerForm.value };
-    
+
     // Validación: Los padres no deben tener código de invitación
     if (formData.tipo_usuario === 'padre' && formData.codigo_invitacion) {
       this.errorMessage = 'Los padres no requieren código de invitación. Por favor, elimina el código.';
@@ -244,7 +237,6 @@ export class LoginComponent implements OnInit {
       return;
     }
 
-    // Limpiar código_invitacion si está vacío o solo espacios
     if (formData.codigo_invitacion && formData.codigo_invitacion.trim().length > 0) {
       formData.codigo_invitacion = formData.codigo_invitacion.trim().toUpperCase();
     } else {
@@ -262,21 +254,25 @@ export class LoginComponent implements OnInit {
     this.authService.register(formData).subscribe({
       next: (response) => {
         if (response.success) {
+          this.isLoading = false;
           this.notificationService.showSuccess('¡Cuenta creada exitosamente!');
           const user = response.data.usuario;
-          if (user.tipo_usuario === 'padre') {
-            this.router.navigate(['/panel-padre']);
-          } else {
-            this.router.navigate(['/panel-hijo']);
-          }
+          setTimeout(() => {
+            if (user.username === 'admin' || user.email === 'admin@controlparental.com') {
+              this.router.navigate(['/panel-admin']);
+            } else if (user.tipo_usuario === 'padre') {
+              this.router.navigate(['/panel-padre']);
+            } else if (user.tipo_usuario === 'hijo') {
+              this.router.navigate(['/panel-hijo']);
+            } else {
+              this.router.navigate(['/login']);
+            }
+          }, 100);
         }
       },
       error: (error) => {
         this.errorMessage = error.error?.message || 'Error al registrar usuario';
         this.notificationService.showHttpError(error);
-        this.isLoading = false;
-      },
-      complete: () => {
         this.isLoading = false;
       }
     });

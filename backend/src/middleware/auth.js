@@ -28,7 +28,6 @@ const authenticateToken = async (req, res, next) => {
     req.user = usuario;
     next();
   } catch (error) {
-    // Los errores JWT (JsonWebTokenError, TokenExpiredError) serán manejados por el errorHandler centralizado
     next(error);
   }
 };

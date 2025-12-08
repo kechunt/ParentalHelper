@@ -20,11 +20,10 @@ async function generarTareasDesdePlantilla(asignacion, plantilla, dias = 7) {
   for (let i = 0; i < dias; i++) {
     const fecha = new Date(hoy);
     fecha.setDate(hoy.getDate() + i);
-    const diaSemana = fecha.getDay(); // 0 = domingo, 1 = lunes, etc.
+    const diaSemana = fecha.getDay();
 
     let debeGenerar = false;
 
-    // Verificar si este día está seleccionado en la asignación
     if (diaSemana === 0 && asignacion.domingo) debeGenerar = true;
     else if (diaSemana === 1 && asignacion.lunes) debeGenerar = true;
     else if (diaSemana === 2 && asignacion.martes) debeGenerar = true;
@@ -39,7 +38,6 @@ async function generarTareasDesdePlantilla(asignacion, plantilla, dias = 7) {
       const dia = String(fecha.getDate()).padStart(2, '0');
       const fechaStr = `${año}-${mes}-${dia}`;
 
-      // Verificar si ya existe una tarea para este día
       const existeTarea = await Tarea.findOne({
         where: {
           plantilla_tarea_id: plantilla.id,
@@ -67,7 +65,6 @@ async function generarTareasDesdePlantilla(asignacion, plantilla, dias = 7) {
     }
   }
 
-  // Crear todas las tareas en batch
   if (tareasAGenerar.length > 0) {
     await Tarea.bulkCreate(tareasAGenerar);
   }
@@ -80,7 +77,6 @@ async function generarTareasParaTodos() {
     console.log('🔄 Iniciando generación de tareas repetitivas...');
     console.log(`📅 Fecha: ${new Date().toISOString()}`);
 
-    // Obtener todas las asignaciones activas
     const asignaciones = await AsignacionPlantillaTarea.findAll({
       where: { activo: true },
       include: [
@@ -115,7 +111,6 @@ async function generarTareasParaTodos() {
         console.log(`✅ Generadas ${tareasGeneradas} tareas para esta asignación`);
       } catch (error) {
         console.error(`❌ Error al procesar asignación ID ${asignacion.id}:`, error.message);
-        // Continuar con la siguiente asignación
       }
     }
 
@@ -132,7 +127,6 @@ async function generarTareasParaTodos() {
   }
 }
 
-// Ejecutar si se llama directamente
 if (require.main === module) {
   generarTareasParaTodos();
 }

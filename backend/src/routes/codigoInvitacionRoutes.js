@@ -41,7 +41,7 @@ const { codigoInvitacionLimiter } = require('../middleware/rateLimiter');
 router.post('/', 
   authenticateToken, 
   requireRole('padre'),
-  codigoInvitacionLimiter, // Rate limiting específico: 10 códigos por hora
+  codigoInvitacionLimiter,
   [
     body('tipo').optional().trim().isIn(['hijo', 'pareja']).withMessage('Tipo inválido'),
     body('dias_expiracion').optional().isInt({ min: 1, max: 30 }).withMessage('Días de expiración debe ser entre 1 y 30')

@@ -77,10 +77,6 @@ export class FamiliaService {
     );
   }
 
-  /**
-   * Obtener tareas de todos los hijos en una sola petición optimizada
-   * Resuelve el problema N+1 haciendo una sola consulta en lugar de N queries
-   */
   obtenerTareasDeTodosLosHijos(): Observable<{ success: boolean; data: { tareasPorHijo: { [hijoId: number]: { hijo: any; tareas: any[] } } } }> {
     return this.http.get<{ success: boolean; data: { tareasPorHijo: { [hijoId: number]: { hijo: any; tareas: any[] } } } }>(
       `${this.apiUrl}/familia/hijos/tareas`

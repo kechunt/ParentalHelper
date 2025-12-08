@@ -59,7 +59,6 @@ async function validarCodigoInvitacion(codigo, tipoEsperado = null, incluirPadre
     };
   }
   
-  // Si está marcado como usado pero no tiene usuario, corregirlo
   if (codigoInvitacion.usado && !codigoInvitacion.usado_por) {
     await codigoInvitacion.update({ usado: false, fecha_uso: null });
     codigoInvitacion.usado = false;
