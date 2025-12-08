@@ -100,6 +100,13 @@ export class PanelPadreComponent implements OnInit {
   logrosDisponibles: any[] = [];
   hijoParaLogros: HijoConTareas | null = null;
   isLoadingLogros = false;
+  mostrarGestionLogros = false;
+  todosLosLogros: any[] = [];
+  isLoadingTodosLogros = false;
+  mostrarModalLogro = false;
+  logroEditando: any = null;
+  guardandoLogro = false;
+  logroForm: FormGroup;
 
   constructor(
     private authService: AuthService,
@@ -163,6 +170,15 @@ export class PanelPadreComponent implements OnInit {
       fecha_inicio: ['', Validators.required],
       fecha_fin: ['', Validators.required]
     });
+
+    this.logroForm = this.fb.group({
+      nombre: ['', Validators.required],
+      descripcion: ['', Validators.required],
+      icono: ['🏆', Validators.required],
+      tipo: ['', Validators.required],
+      requisito: [1, [Validators.required, Validators.min(1)]],
+      activo: [true]
+    });
   }
 
   ngOnInit(): void {
@@ -171,6 +187,13 @@ export class PanelPadreComponent implements OnInit {
     this.cargarEstadisticas();
     this.cargarCodigosInvitacion();
     this.cargarSolicitudesInicial();
+  }
+
+  toggleGestionLogros(): void {
+    this.mostrarGestionLogros = !this.mostrarGestionLogros;
+    if (this.mostrarGestionLogros) {
+      this.cargarTodosLosLogros();
+    }
   }
 
   cargarRecordatorios(): void {
@@ -284,6 +307,127 @@ export class PanelPadreComponent implements OnInit {
       error: (error) => {
         console.error('Error al cargar logros:', error);
         this.isLoadingLogros = false;
+      }
+    });
+  }
+
+  cargarTodosLosLogros(): void {
+    this.isLoadingTodosLogros = true;
+    this.gamificacionService.obtenerTodosLosLogros(true).subscribe({
+      next: (response) => {
+        if (response.success && response.data) {
+          this.todosLosLogros = response.data.logros || [];
+        }
+        this.isLoadingTodosLogros = false;
+      },
+      error: (error) => {
+        this.isLoadingTodosLogros = false;
+        this.notificationService.showError('Error al cargar los logros');
+      }
+    });
+  }
+
+  abrirModalCrearLogro(): void {
+    this.logroEditando = null;
+    this.logroForm.reset({
+      nombre: '',
+      descripcion: '',
+      icono: '🏆',
+      tipo: '',
+      requisito: 1,
+      activo: true
+    });
+    this.mostrarModalLogro = true;
+  }
+
+  abrirModalEditarLogro(logro: any): void {
+    this.logroEditando = logro;
+    this.logroForm.patchValue({
+      nombre: logro.nombre,
+      descripcion: logro.descripcion,
+      icono: logro.icono,
+      tipo: logro.tipo,
+      requisito: logro.requisito,
+      activo: logro.activo
+    });
+    this.mostrarModalLogro = true;
+  }
+
+  cerrarModalLogro(): void {
+    this.mostrarModalLogro = false;
+    this.logroEditando = null;
+    this.logroForm.reset();
+  }
+
+  guardarLogro(): void {
+    if (this.logroForm.invalid) {
+      Object.keys(this.logroForm.controls).forEach(key => {
+        this.logroForm.get(key)?.markAsTouched();
+      });
+      return;
+    }
+
+    this.guardandoLogro = true;
+    const logroData = this.logroForm.value;
+
+    if (this.logroEditando) {
+      // Actualizar logro existente
+      this.gamificacionService.actualizarLogro(this.logroEditando.id, logroData).subscribe({
+        next: (response: { success: boolean; message?: string; data?: { logro: any } }) => {
+          if (response.success) {
+            this.notificationService.showSuccess(response.message || 'Logro actualizado exitosamente');
+            this.cargarTodosLosLogros();
+            this.cerrarModalLogro();
+          }
+          this.guardandoLogro = false;
+        },
+        error: (error: any) => {
+          this.notificationService.showError(
+            error?.error?.message || 'Error al actualizar el logro'
+          );
+          this.guardandoLogro = false;
+        }
+      });
+    } else {
+      // Crear nuevo logro
+      this.gamificacionService.crearLogro(logroData).subscribe({
+        next: (response: { success: boolean; message?: string; data?: { logro: any } }) => {
+          if (response.success) {
+            this.notificationService.showSuccess(response.message || 'Logro creado exitosamente');
+            this.cargarTodosLosLogros();
+            this.cerrarModalLogro();
+          }
+          this.guardandoLogro = false;
+        },
+        error: (error: any) => {
+          this.notificationService.showError(
+            error?.error?.message || 'Error al crear el logro'
+          );
+          this.guardandoLogro = false;
+        }
+      });
+    }
+  }
+
+  eliminarLogro(id: number): void {
+    this.dialogService.confirm(
+      '¿Estás seguro de que deseas eliminar este logro? Esta acción no se puede deshacer.',
+      'Eliminar Logro'
+    ).then((result) => {
+      if (result) {
+        this.gamificacionService.eliminarLogro(id, false).subscribe({
+          next: (response: { success: boolean; message?: string }) => {
+            if (response.success) {
+              this.notificationService.showSuccess(response.message || 'Logro eliminado exitosamente');
+              this.cargarTodosLosLogros();
+            }
+          },
+          error: (error: any) => {
+            this.notificationService.showError(
+              error?.error?.message || 'Error al eliminar el logro'
+            );
+          }
+        });
       }
     });
   }
@@ -1026,8 +1170,20 @@ export class PanelPadreComponent implements OnInit {
   }
 
   formatearFecha(fecha: string): string {
+    // Si la fecha viene en formato YYYY-MM-DD, parsearla directamente sin problemas de zona horaria
+    if (fecha && fecha.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      const [año, mes, dia] = fecha.split('-');
+      const date = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia));
+      return date.toLocaleDateString('es-ES', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+    }
     const date = new Date(fecha);
     return date.toLocaleDateString('es-ES', {
+      weekday: 'long',
       year: 'numeric',
       month: 'long',
       day: 'numeric'
@@ -1147,6 +1303,16 @@ export class PanelPadreComponent implements OnInit {
   }
 
   formatearFechaExpiracion(fecha: string): string {
+    // Si la fecha viene en formato YYYY-MM-DD, parsearla directamente sin problemas de zona horaria
+    if (fecha && fecha.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      const [año, mes, dia] = fecha.split('-');
+      const date = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia));
+      return date.toLocaleDateString('es-ES', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+    }
     const date = new Date(fecha);
     return date.toLocaleDateString('es-ES', {
       year: 'numeric',

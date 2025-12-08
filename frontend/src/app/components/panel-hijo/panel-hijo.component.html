@@ -340,14 +340,28 @@
     <!-- Recordatorios -->
     <section *ngIf="recordatoriosPadre.length > 0" class="recordatorios-section">
       <div class="stats-header">
-        <h2>📋 Recordatorio</h2>
+        <h2>💬 Mensaje de Motivación</h2>
+        <span class="recordatorio-badge">De tu padre</span>
       </div>
 
-      <div *ngFor="let recordatorio of recordatoriosPadre" class="recordatorio-card padre">
-        <div class="recordatorio-icon">💬</div>
-        <div class="recordatorio-content">
-          <h3>Recordatorio o Mensaje de Motivación</h3>
-          <p>{{ recordatorio.mensaje }}</p>
+      <div *ngFor="let recordatorio of recordatoriosPadre" class="recordatorio-card-motivacion">
+        <div class="recordatorio-header-motivacion">
+          <div class="recordatorio-icon-wrapper">
+            <span class="recordatorio-icon-large">💝</span>
+            <div class="recordatorio-icon-glow"></div>
+          </div>
+          <div class="recordatorio-title-section">
+            <h3 class="recordatorio-title">Mensaje Especial</h3>
+            <p class="recordatorio-subtitle">Un mensaje de tu padre para ti</p>
+          </div>
+        </div>
+        <div class="recordatorio-mensaje-content">
+          <div class="mensaje-quote-icon">"</div>
+          <p class="mensaje-texto">{{ recordatorio.mensaje }}</p>
+          <div class="mensaje-quote-icon mensaje-quote-icon-bottom">"</div>
+        </div>
+        <div class="recordatorio-footer">
+          <span class="recordatorio-timestamp">💌 Mensaje personalizado</span>
         </div>
       </div>
     </section>
@@ -392,6 +406,10 @@
           <div class="info-row" *ngIf="tareaDetalle.comentario_hijo">
             <strong>Mi comentario:</strong>
             <span>{{ tareaDetalle.comentario_hijo }}</span>
+          </div>
+          <div class="info-row" *ngIf="tareaDetalle.comentario_padre" class="comentario-padre">
+            <strong>💬 Mensaje del padre:</strong>
+            <span>{{ tareaDetalle.comentario_padre }}</span>
           </div>
         </div>
 

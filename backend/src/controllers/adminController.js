@@ -78,7 +78,6 @@ const obtenerTodosUsuarios = async (req, res, next) => {
       data: { usuarios: usuariosConFamilias }
     });
   } catch (error) {
-    console.error('Error en obtenerTodosUsuarios:', error);
     next(error);
   }
 };

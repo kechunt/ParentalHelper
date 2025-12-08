@@ -16,8 +16,6 @@ import { PuntosEstrellas, ComparacionSemanal } from '../../models/gamificacion.m
 import { CrearSolicitudProrrogaRequest } from '../../models/solicitud-prorroga.model';
 import { CrearSolicitudRevisionRequest } from '../../models/solicitud-revision.model';
 import { Chart, registerables } from 'chart.js';
-import { Subject } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 Chart.register(...registerables);
 
 @Component({
@@ -25,7 +23,7 @@ Chart.register(...registerables);
   templateUrl: './panel-hijo.component.html',
   styleUrls: ['./panel-hijo.component.scss']
 })
-export class PanelHijoComponent implements OnInit, OnDestroy {
+export class PanelHijoComponent implements OnInit {
   usuario: Usuario | null = null;
   tareas: Tarea[] = [];
   isLoading = false;
@@ -54,17 +52,10 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
   comparacionSemanal: ComparacionSemanal | null = null;
   isLoadingGamificacion = false;
 
-  recordatorioDiario: { tareas_pendientes: number; mensaje: string } | null = null;
-  resumenSemanal: any = null;
   recordatoriosPadre: any[] = [];
 
-  // Cache y optimizaciones
   private estadisticasCache: { data: any; timestamp: number } | null = null;
-  private cacheTimeout = 5 * 60 * 1000; // 5 minutos
-  private searchSubject = new Subject<string>();
-  private destroy$ = new Subject<void>();
-
-  // Lazy loading
+  private cacheTimeout = 5 * 60 * 1000;
   chartsLoaded = false;
 
   constructor(
@@ -79,11 +70,6 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
     private recordatorioService: RecordatorioService,
     private fb: FormBuilder
   ) {
-    this.searchSubject.pipe(
-      debounceTime(300),
-      distinctUntilChanged()
-    ).subscribe(searchTerm => {
-    });
     this.prorrogaForm = this.fb.group({
       nueva_fecha: ['', Validators.required],
       nueva_hora: ['', Validators.required],
@@ -107,6 +93,7 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
     }
 
     this.notificationService.setOnSolicitudAceptadaCallback(() => {
+      this.estadisticasCache = null;
       this.cargarTareas();
       this.cargarEstadisticas();
       this.cargarMetaActual();
@@ -117,8 +104,6 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
     this.notificationService.detenerNotificacionesPush();
   }
 
@@ -129,7 +114,6 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
       next: (response: { success: boolean; data: { meta: Meta | null } }) => {
         if (response.success) {
           this.metaActual = response.data.meta;
-          console.log('Meta actual cargada:', this.metaActual);
         } else {
           this.metaActual = null;
         }
@@ -160,21 +144,29 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
     let fechaDesde: string;
     let fechaHasta: string;
 
+    // Función para obtener la fecha local en formato YYYY-MM-DD
+    const obtenerFechaLocal = (fecha: Date): string => {
+      const año = fecha.getFullYear();
+      const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+      const dia = String(fecha.getDate()).padStart(2, '0');
+      return `${año}-${mes}-${dia}`;
+    };
+
     if (this.periodoTareas === 'dia') {
-      fechaDesde = hoy.toISOString().split('T')[0];
+      fechaDesde = obtenerFechaLocal(hoy);
       fechaHasta = fechaDesde;
     } else if (this.periodoTareas === 'semana') {
       const inicioSemana = new Date(hoy);
       inicioSemana.setDate(hoy.getDate() - hoy.getDay());
       inicioSemana.setHours(0, 0, 0, 0);
-      fechaDesde = inicioSemana.toISOString().split('T')[0];
+      fechaDesde = obtenerFechaLocal(inicioSemana);
       const finSemana = new Date(inicioSemana);
       finSemana.setDate(inicioSemana.getDate() + 6);
       finSemana.setHours(23, 59, 59, 999);
-      fechaHasta = finSemana.toISOString().split('T')[0];
+      fechaHasta = obtenerFechaLocal(finSemana);
     } else { // mes
-      fechaDesde = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().split('T')[0];
-      fechaHasta = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).toISOString().split('T')[0];
+      fechaDesde = obtenerFechaLocal(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+      fechaHasta = obtenerFechaLocal(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0));
     }
 
     filtros.fecha_desde = fechaDesde;
@@ -399,6 +391,16 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
   }
 
   formatearFechaSimple(fecha: string): string {
+    // Si la fecha viene en formato YYYY-MM-DD, parsearla directamente sin problemas de zona horaria
+    if (fecha && fecha.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      const [año, mes, dia] = fecha.split('-');
+      const date = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia));
+      return date.toLocaleDateString('es-ES', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+    }
     const date = new Date(fecha);
     return date.toLocaleDateString('es-ES', {
       year: 'numeric',
@@ -504,6 +506,17 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
   }
 
   formatearFecha(fecha: string): string {
+    // Si la fecha viene en formato YYYY-MM-DD, parsearla directamente sin problemas de zona horaria
+    if (fecha && fecha.match(/^\d{4}-\d{2}-\d{2}$/)) {
+      const [año, mes, dia] = fecha.split('-');
+      const date = new Date(parseInt(año), parseInt(mes) - 1, parseInt(dia));
+      return date.toLocaleDateString('es-ES', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+    }
     const date = new Date(fecha);
     return date.toLocaleDateString('es-ES', {
       weekday: 'long',
@@ -592,14 +605,38 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
 
     const formValue = this.prorrogaForm.value;
 
-    // Validar que la nueva fecha no sea anterior a la fecha actual
-    const nuevaFecha = new Date(formValue.nueva_fecha);
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
+    // Validar que la nueva fecha/hora no sea anterior a la fecha/hora actual
+    // Si la fecha es la misma, permitir cambiar solo la hora
+    const fechaOriginal = this.tareaParaProrroga.fecha;
+    const horaOriginal = this.tareaParaProrroga.hora || '00:00';
 
-    if (nuevaFecha < hoy) {
-      this.notificationService.showError('La nueva fecha no puede ser anterior a hoy');
-      return;
+    // Crear objetos Date con fecha y hora para comparar correctamente
+    const crearFechaHora = (fecha: string, hora: string): Date => {
+      const [horas, minutos] = hora.split(':');
+      const fechaHora = new Date(fecha);
+      fechaHora.setHours(parseInt(horas) || 0, parseInt(minutos) || 0, 0, 0);
+      return fechaHora;
+    };
+
+    const nuevaFechaHora = crearFechaHora(formValue.nueva_fecha, formValue.nueva_hora || '00:00');
+    const fechaHoraOriginal = crearFechaHora(fechaOriginal, horaOriginal);
+    const ahora = new Date();
+
+    // Si la fecha es la misma que la original, permitir cualquier cambio de hora
+    if (formValue.nueva_fecha === fechaOriginal) {
+      // Permitir cambiar la hora sin restricciones si es la misma fecha
+      // No hacer validación adicional
+    } else {
+      // Si cambia la fecha, validar que no sea anterior a hoy
+      const nuevaFecha = new Date(formValue.nueva_fecha);
+      const hoy = new Date();
+      hoy.setHours(0, 0, 0, 0);
+      nuevaFecha.setHours(0, 0, 0, 0);
+
+      if (nuevaFecha < hoy) {
+        this.notificationService.showError('La nueva fecha no puede ser anterior a hoy');
+        return;
+      }
     }
 
     const solicitud: CrearSolicitudProrrogaRequest = {
@@ -667,9 +704,7 @@ export class PanelHijoComponent implements OnInit, OnDestroy {
           this.comparacionSemanal = response.data;
         }
       },
-      error: (error) => {
-        console.error('Error al cargar comparación semanal:', error);
-        // Silenciar errores pero loguear para debugging
+      error: () => {
         this.comparacionSemanal = null;
       }
     });

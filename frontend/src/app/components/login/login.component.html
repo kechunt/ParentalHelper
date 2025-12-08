@@ -70,7 +70,7 @@
     <!-- Formulario de Registro -->
     <form *ngIf="!isLoginMode" [formGroup]="registerForm" (ngSubmit)="onRegister()" class="auth-form">
       <div class="form-group">
-        <label for="reg-username">Nombre de Usuario (opcional)</label>
+        <label for="reg-username">Nombre de Usuario</label>
         <input
           type="text"
           id="reg-username"
@@ -126,7 +126,7 @@
       </div>
 
       <div class="form-group">
-        <label for="apellidos">Apellidos (opcional)</label>
+        <label for="apellidos">Apellidos</label>
         <input
           type="text"
           id="apellidos"
@@ -166,7 +166,7 @@
       </div>
 
       <div class="form-group">
-        <label for="fecha_nacimiento">Fecha de Nacimiento (opcional)</label>
+        <label for="fecha_nacimiento">Fecha de Nacimiento</label>
         <input
           type="date"
           id="fecha_nacimiento"

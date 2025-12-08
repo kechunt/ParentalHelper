@@ -223,7 +223,6 @@ const responderSolicitud = async (req, res, next) => {
           tarea.fecha_realizacion = new Date();
         }
       } else if (accion === 'dar_tiempo') {
-        // Validar que se proporcionen fecha y hora
         if (!nueva_fecha || !nueva_hora) {
           return res.status(400).json({
             success: false,
@@ -237,6 +236,10 @@ const responderSolicitud = async (req, res, next) => {
         if (nueva_hora) {
           tarea.hora = nueva_hora;
         }
+      }
+
+      if (comentario_padre) {
+        tarea.comentario_padre = comentario_padre;
       }
 
       await tarea.save();

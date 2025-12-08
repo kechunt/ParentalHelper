@@ -9,7 +9,7 @@ async function createSolicitudProrrogaTable() {
     FROM information_schema.tables
     WHERE table_schema = DATABASE()
     AND table_name = 'SolicitudesProrroga'
-  `);
+  `, { logging: false });
 
   if (results[0].count > 0) {
     return;

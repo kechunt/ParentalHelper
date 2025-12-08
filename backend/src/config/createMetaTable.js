@@ -9,7 +9,7 @@ async function createMetaTable() {
     FROM information_schema.tables
     WHERE table_schema = DATABASE()
     AND table_name = 'Metas'
-  `);
+  `, { logging: false });
 
   if (results[0].count > 0) {
     return;

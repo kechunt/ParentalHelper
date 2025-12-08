@@ -25,6 +25,7 @@ const metaRoutes = require('./routes/metaRoutes');
 const gamificacionRoutes = require('./routes/gamificacionRoutes');
 const recordatorioRoutes = require('./routes/recordatorioRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const notificacionVistaRoutes = require('./routes/notificacionVistaRoutes');
 const { swaggerUi, specs } = require('./config/swagger');
 const { apiLimiter } = require('./middleware/rateLimiter');
 const { correlationIdMiddleware } = require('./middleware/correlationId');
@@ -43,7 +44,9 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
-app.use('/api/', apiLimiter);
+// Rate limiter deshabilitado para testing
+// Para reactivarlo después, simplemente descomenta la siguiente línea:
+// app.use('/api/', apiLimiter);
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs, {
   customCss: '.swagger-ui .topbar { display: none }',
@@ -61,6 +64,8 @@ app.use('/api/metas', metaRoutes);
 app.use('/api/gamificacion', gamificacionRoutes);
 app.use('/api/recordatorios', recordatorioRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/notificaciones-vistas', notificacionVistaRoutes);
+app.use('/api/logros', require('./routes/logroRoutes'));
 
 app.get('/health', async (req, res) => {
   const health = {
@@ -122,13 +127,28 @@ const startServer = async () => {
     }
 
     if (process.env.NODE_ENV !== 'production') {
-      await sequelize.sync({ alter: false });
+      // Sincronizar modelos sin mostrar logs innecesarios
+      await sequelize.sync({ alter: false, logging: false });
       
       try {
         const initSolicitudesTables = require('./config/initSolicitudesTables');
         await initSolicitudesTables();
       } catch (error) {
         // Tablas pueden ya existir, error silenciado
+      }
+
+      try {
+        const initNotificacionesVistasTable = require('./config/initNotificacionesVistasTable');
+        await initNotificacionesVistasTable();
+      } catch (error) {
+        // Tabla puede ya existir, error silenciado
+      }
+
+      try {
+        const initLogrosTable = require('./config/initLogrosTable');
+        await initLogrosTable();
+      } catch (error) {
+        // Tabla puede ya existir, error silenciado
       }
     }
 

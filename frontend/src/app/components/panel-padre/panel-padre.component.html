@@ -211,6 +211,52 @@
       <div class="section-header">
         <h2>🏆 Logros Disponibles</h2>
         <p class="section-subtitle">Logros que tus hijos pueden obtener</p>
+        <button (click)="toggleGestionLogros()" class="btn-primary">
+          {{ mostrarGestionLogros ? 'Ocultar' : 'Gestionar' }} Logros
+        </button>
+      </div>
+
+      <!-- Gestión de Logros -->
+      <div *ngIf="mostrarGestionLogros" class="gestion-logros">
+        <div class="gestion-header">
+          <h3>Gestión de Logros</h3>
+          <button (click)="abrirModalCrearLogro()" class="btn-success">➕ Crear Nuevo Logro</button>
+        </div>
+
+        <div *ngIf="isLoadingTodosLogros" class="loading-state">
+          <p>Cargando logros...</p>
+        </div>
+
+        <div *ngIf="!isLoadingTodosLogros && todosLosLogros.length === 0" class="empty-state">
+          <p>No hay logros creados aún</p>
+        </div>
+
+        <div *ngIf="!isLoadingTodosLogros && todosLosLogros.length > 0" class="todos-logros-grid">
+          <div *ngFor="let logro of todosLosLogros" class="logro-card-gestion" [class.inactivo]="!logro.activo">
+            <div class="logro-header-gestion">
+              <div class="logro-icon">{{ logro.icono }}</div>
+              <div class="logro-acciones">
+                <button (click)="abrirModalEditarLogro(logro)" class="btn-edit" title="Editar logro">
+                  ✏️
+                </button>
+                <button (click)="eliminarLogro(logro.id)" class="btn-delete" title="Eliminar logro">
+                  🗑️
+                </button>
+              </div>
+            </div>
+            <div class="logro-content">
+              <h3>{{ logro.nombre }}</h3>
+              <p>{{ logro.descripcion }}</p>
+              <div class="logro-info">
+                <span class="logro-tipo">{{ logro.tipo }}</span>
+                <span class="logro-requisito">Requisito: {{ logro.requisito }}</span>
+                <span class="logro-estado" [class.activo]="logro.activo" [class.inactivo]="!logro.activo">
+                  {{ logro.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div *ngIf="hijos.length === 0" class="empty-state">
@@ -253,6 +299,83 @@
         </div>
       </div>
     </section>
+
+    <!-- Modal para Crear/Editar Logro -->
+    <div *ngIf="mostrarModalLogro" class="logro-modal-overlay" (click)="cerrarModalLogro()">
+      <div class="logro-modal-card" (click)="$event.stopPropagation()">
+        <div class="logro-modal-header">
+          <h2>{{ logroEditando ? '✏️ Editar Logro' : '🏆 Crear Nuevo Logro' }}</h2>
+          <button (click)="cerrarModalLogro()" class="btn-close-white" aria-label="Cerrar modal">✕</button>
+        </div>
+        <form [formGroup]="logroForm" (ngSubmit)="guardarLogro()" class="logro-modal-form">
+          <div class="form-group">
+            <label for="nombre">Nombre del Logro *</label>
+            <input type="text" id="nombre" formControlName="nombre" class="form-input" placeholder="Ej: Racha de 10">
+            <div *ngIf="logroForm.get('nombre')?.invalid && logroForm.get('nombre')?.touched" class="error-message">
+              El nombre es requerido
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="descripcion">Descripción *</label>
+            <textarea id="descripcion" formControlName="descripcion" class="form-input" rows="4" placeholder="Ej: Completa 10 tareas consecutivas para desbloquear este logro"></textarea>
+            <div *ngIf="logroForm.get('descripcion')?.invalid && logroForm.get('descripcion')?.touched" class="error-message">
+              La descripción es requerida
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group form-group-half">
+              <label for="icono">Icono (Emoji) *</label>
+              <div class="icono-input-wrapper">
+                <span class="icono-preview">{{ logroForm.get('icono')?.value || '🏆' }}</span>
+                <input type="text" id="icono" formControlName="icono" class="form-input" placeholder="Ej: 🏆" maxlength="10">
+              </div>
+              <div *ngIf="logroForm.get('icono')?.invalid && logroForm.get('icono')?.touched" class="error-message">
+                El icono es requerido
+              </div>
+            </div>
+
+            <div class="form-group form-group-half">
+              <label for="tipo">Tipo de Logro *</label>
+              <select id="tipo" formControlName="tipo" class="form-input">
+                <option value="">Selecciona un tipo</option>
+                <option value="racha">🔥 Racha (tareas consecutivas)</option>
+                <option value="puntos">🎯 Puntos</option>
+                <option value="cumplimiento">✅ Cumplimiento</option>
+                <option value="especial">⭐ Especial (estrellas)</option>
+              </select>
+              <div *ngIf="logroForm.get('tipo')?.invalid && logroForm.get('tipo')?.touched" class="error-message">
+                El tipo es requerido
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="requisito">Requisito *</label>
+            <input type="number" id="requisito" formControlName="requisito" class="form-input" min="1" placeholder="Ej: 10">
+            <span class="form-help">Número mínimo requerido para desbloquear el logro</span>
+            <div *ngIf="logroForm.get('requisito')?.invalid && logroForm.get('requisito')?.touched" class="error-message">
+              El requisito debe ser un número mayor a 0
+            </div>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label class="checkbox-label">
+              <input type="checkbox" formControlName="activo" class="checkbox-input">
+              <span class="checkbox-text">Logro activo (visible para los hijos)</span>
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" (click)="cerrarModalLogro()" class="btn-cancel">Cancelar</button>
+            <button type="submit" [disabled]="logroForm.invalid || guardandoLogro" class="btn-submit">
+              {{ guardandoLogro ? '⏳ Guardando...' : (logroEditando ? '💾 Actualizar Logro' : '✨ Crear Logro') }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- Sección de Códigos de Invitación -->
     <section class="codigos-section">

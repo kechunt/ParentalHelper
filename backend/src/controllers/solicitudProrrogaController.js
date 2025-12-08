@@ -1,6 +1,6 @@
 const { SolicitudProrroga, Tarea, Usuario, UsuarioGrupo } = require('../models');
 const { Op } = require('sequelize');
-const { invalidateTareasCache, invalidateStatsCache, invalidateHijosCache } = require('../utils/cache');
+const { invalidateTareasCache, invalidateStatsCache, invalidateHijosCache, cache } = require('../utils/cache');
 
 const crearSolicitud = async (req, res, next) => {
   try {
@@ -240,17 +240,32 @@ const responderSolicitud = async (req, res, next) => {
         tarea.hora = horaFinal;
       }
       
+      tarea.estado = 'pendiente';
+      
+      if (comentario_padre) {
+        tarea.comentario_padre = comentario_padre;
+      }
+      
       await tarea.save();
 
       invalidateTareasCache(tarea.grupo_familiar_id, tarea.asignado_a);
       invalidateStatsCache(usuario.id);
       invalidateStatsCache(tarea.asignado_a);
       invalidateHijosCache(usuario.id);
+      
+      cache.deleteByPattern('tareas');
     }
 
     const solicitudActualizada = await SolicitudProrroga.findByPk(id, {
       include: [
-        { model: Tarea, as: 'tarea', attributes: ['id', 'titulo', 'fecha', 'hora'] },
+        { 
+          model: Tarea, 
+          as: 'tarea', 
+          attributes: ['id', 'titulo', 'fecha', 'hora', 'estado', 'comentario_padre', 'asignado_a', 'grupo_familiar_id'],
+          include: [
+            { model: Usuario, as: 'hijo', attributes: ['id', 'nombre', 'apellidos'] }
+          ]
+        },
         { model: Usuario, as: 'hijo', attributes: ['id', 'nombre', 'apellidos'] }
       ]
     });

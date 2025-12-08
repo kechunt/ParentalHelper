@@ -10,6 +10,7 @@ export interface Tarea {
   duracion_minutos?: number;
   estado: 'pendiente' | 'realizada' | 'no_realizada';
   comentario_hijo?: string;
+  comentario_padre?: string;
   fecha_realizacion?: string;
   alerta_minutos_antes?: number;
   tipo_meta?: 'diaria' | 'semanal';

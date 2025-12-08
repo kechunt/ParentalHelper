@@ -177,7 +177,7 @@ const invalidateStatsCache = (userId = null) => {
 const invalidateHijosCache = (padreId) => {
   cache.deleteByPattern(`hijos.*${padreId}`);
   cache.deleteByPattern(`tareas.*${padreId}`);
-  cache.deleteByPattern(`tareas:todos:hijos:padre:${padreId}`); // Invalidar endpoint optimizado
+  cache.deleteByPattern(`tareas:todos:hijos:padre:${padreId}`);
 };
 
 /**

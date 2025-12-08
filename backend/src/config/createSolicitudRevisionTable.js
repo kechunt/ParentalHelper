@@ -9,7 +9,7 @@ async function createSolicitudRevisionTable() {
     FROM information_schema.tables
     WHERE table_schema = DATABASE()
     AND table_name = 'SolicitudesRevision'
-  `);
+  `, { logging: false });
 
   if (results[0].count > 0) {
     return;

@@ -64,11 +64,12 @@ export class TareaService {
   }
 
   obtenerEstadisticas(filtros?: {
-    hijo_id?: number;
+    hijo_id?: number | null;
     periodo?: 'semanal' | 'mensual';
   }): Observable<{ success: boolean; data: { estadisticas: Estadisticas } }> {
     let params = new HttpParams();
-    if (filtros?.hijo_id) {
+    // Solo agregar hijo_id si tiene un valor válido (no null, no undefined, no 0)
+    if (filtros?.hijo_id !== null && filtros?.hijo_id !== undefined && filtros?.hijo_id !== 0) {
       params = params.set('hijo_id', filtros.hijo_id.toString());
     }
     if (filtros?.periodo) {
@@ -82,11 +83,12 @@ export class TareaService {
   }
 
   obtenerEstadisticasDetalladas(filtros?: {
-    hijo_id?: number;
+    hijo_id?: number | null;
     periodo?: 'semanal' | 'mensual' | 'todo';
   }): Observable<{ success: boolean; data: any }> {
     let params = new HttpParams();
-    if (filtros?.hijo_id) {
+    // Solo agregar hijo_id si tiene un valor válido (no null, no undefined, no 0)
+    if (filtros?.hijo_id !== null && filtros?.hijo_id !== undefined && filtros?.hijo_id !== 0) {
       params = params.set('hijo_id', filtros.hijo_id.toString());
     }
     if (filtros?.periodo && filtros.periodo !== 'todo') {

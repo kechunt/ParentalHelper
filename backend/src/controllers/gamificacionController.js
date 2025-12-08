@@ -1,4 +1,4 @@
-const { Tarea, Usuario, Meta } = require('../models');
+const { Tarea, Usuario, Meta, Logro } = require('../models');
 const { Op } = require('sequelize');
 const { Sequelize } = require('sequelize');
 
@@ -130,53 +130,47 @@ const obtenerPuntosEstrellas = async (req, res, next) => {
       }
     }
 
-    const logros = [
-      {
-        id: 1,
-        nombre: 'Primera Estrella',
-        descripcion: 'Completa tu primera tarea a tiempo',
-        icono: '⭐',
-        tipo: 'especial',
-        requisito: 1,
-        desbloqueado: totales.estrellas >= 1
-      },
-      {
-        id: 2,
-        nombre: 'Racha de 3',
-        descripcion: 'Completa 3 tareas consecutivas',
-        icono: '🔥',
-        tipo: 'racha',
-        requisito: 3,
-        desbloqueado: rachaActual >= 3
-      },
-      {
-        id: 3,
-        nombre: 'Racha de 7',
-        descripcion: 'Completa 7 tareas consecutivas',
-        icono: '💪',
-        tipo: 'racha',
-        requisito: 7,
-        desbloqueado: rachaActual >= 7
-      },
-      {
-        id: 4,
-        nombre: '100 Puntos',
-        descripcion: 'Acumula 100 puntos',
-        icono: '🎯',
-        tipo: 'puntos',
-        requisito: 100,
-        desbloqueado: totales.puntos >= 100
-      },
-      {
-        id: 5,
-        nombre: 'Semana Perfecta',
-        descripcion: 'Completa todas las tareas de la semana a tiempo',
-        icono: '🌟',
-        tipo: 'cumplimiento',
-        requisito: 1,
-        desbloqueado: tareasSemana.length > 0 && tareasSemana.every(t => t.estado === 'realizada')
+    // Obtener logros activos de la BD
+    const logrosBD = await Logro.findAll({
+      where: { activo: true },
+      order: [['tipo', 'ASC'], ['requisito', 'ASC']]
+    });
+
+    // Calcular si cada logro está desbloqueado
+    const logros = logrosBD.map(logro => {
+      let desbloqueado = false;
+
+      switch (logro.tipo) {
+        case 'especial':
+          // Para logros especiales (estrellas)
+          desbloqueado = totales.estrellas >= logro.requisito;
+          break;
+        case 'racha':
+          // Para logros de racha
+          desbloqueado = rachaActual >= logro.requisito;
+          break;
+        case 'puntos':
+          // Para logros de puntos
+          desbloqueado = totales.puntos >= logro.requisito;
+          break;
+        case 'cumplimiento':
+          // Para logros de cumplimiento (semana perfecta)
+          desbloqueado = tareasSemana.length > 0 && tareasSemana.every(t => t.estado === 'realizada');
+          break;
+        default:
+          desbloqueado = false;
       }
-    ];
+
+      return {
+        id: logro.id,
+        nombre: logro.nombre,
+        descripcion: logro.descripcion,
+        icono: logro.icono,
+        tipo: logro.tipo,
+        requisito: logro.requisito,
+        desbloqueado
+      };
+    });
 
     res.json({
       success: true,

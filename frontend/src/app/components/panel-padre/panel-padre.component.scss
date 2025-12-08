@@ -697,22 +697,454 @@
           background: linear-gradient(135deg, #fff3cd 0%, #ffe69c 100%);
           border-left: 4px solid #ffc107;
           border-radius: 6px;
+        }
+      }
+    }
+  }
+
+  // Gestión de Logros
+  .gestion-logros {
+    margin-top: 30px;
+    padding: 25px;
+    background: #f8f9fa;
+    border-radius: 12px;
+    border: 2px solid #e0e0e0;
+
+    .gestion-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 25px;
+
+      h3 {
+        margin: 0;
+        color: #333;
+        font-size: 20px;
+      }
+    }
+
+    .todos-logros-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .logro-card-gestion {
+      background: white;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      transition: all 0.3s ease;
+
+      &.inactivo {
+        opacity: 0.6;
+        background: #f5f5f5;
+      }
+
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+      }
+
+      .logro-header-gestion {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+
+        .logro-icon {
+          font-size: 48px;
+          line-height: 1;
+        }
+
+        .logro-acciones {
           display: flex;
-          align-items: center;
-          gap: 8px;
+          gap: 10px;
 
-          .requisito-label {
-            font-weight: 600;
-            color: #856404;
-            font-size: 12px;
-          }
+          button {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
 
-          .requisito-value {
-            color: #856404;
-            font-size: 13px;
-            font-weight: 500;
+            &.btn-edit {
+              background: #ffc107;
+              color: white;
+
+              &:hover {
+                background: #ffb300;
+                transform: scale(1.1);
+              }
+            }
+
+            &.btn-delete {
+              background: #dc3545;
+              color: white;
+
+              &:hover {
+                background: #c82333;
+                transform: scale(1.1);
+              }
+            }
           }
         }
+      }
+
+      .logro-content {
+        h3 {
+          margin: 0 0 8px 0;
+          color: #333;
+          font-size: 18px;
+          font-weight: 600;
+        }
+
+        p {
+          margin: 0 0 12px 0;
+          color: #666;
+          font-size: 14px;
+          line-height: 1.5;
+        }
+
+        .logro-info {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin-top: 12px;
+
+          span {
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+
+            &.logro-tipo {
+              background: #667eea;
+              color: white;
+            }
+
+            &.logro-requisito {
+              background: #fff3cd;
+              color: #856404;
+            }
+
+            &.logro-estado {
+              &.activo {
+                background: #d4edda;
+                color: #155724;
+              }
+
+              &.inactivo {
+                background: #f8d7da;
+                color: #721c24;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+}
+
+// Botones
+.btn-primary, .btn-success {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+
+  &.btn-primary {
+    background: #667eea;
+    color: white;
+
+    &:hover {
+      background: #5568d3;
+    }
+  }
+
+  &.btn-success {
+    background: #28a745;
+    color: white;
+
+    &:hover {
+      background: #218838;
+    }
+  }
+}
+
+// Modal de Logros - Diseño mejorado y normalizado
+.logro-modal-overlay {
+  @extend .modal-overlay;
+  z-index: 10007;
+  backdrop-filter: blur(4px);
+}
+
+.logro-modal-card {
+  @extend .modal-card;
+  max-width: 650px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 90vh;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+.logro-modal-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 25px 35px;
+  border-radius: 16px 16px 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+
+  h2 {
+    color: white;
+    font-weight: 600;
+    margin: 0;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .btn-close-white {
+    background: rgba(255, 255, 255, 0.2);
+    border: none;
+    color: white;
+    font-size: 24px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    padding: 0;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.3);
+      transform: rotate(90deg);
+    }
+  }
+}
+
+.logro-modal-form {
+  padding: 35px;
+  overflow-y: auto;
+  flex: 1;
+
+  .form-group {
+    margin-bottom: 25px;
+
+    label {
+      display: block;
+      margin-bottom: 10px;
+      font-weight: 600;
+      color: #333;
+      font-size: 15px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 14px 18px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      font-size: 15px;
+      transition: all 0.3s ease;
+      background: #f8f9fa;
+      font-family: inherit;
+
+      &:focus {
+        outline: none;
+        border-color: #667eea;
+        background: white;
+        box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+        transform: translateY(-1px);
+      }
+
+      &::placeholder {
+        color: #999;
+        font-style: italic;
+      }
+    }
+
+    textarea.form-input {
+      resize: vertical;
+      min-height: 100px;
+      font-family: inherit;
+      line-height: 1.6;
+    }
+
+    select.form-input {
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23667eea' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 18px center;
+      padding-right: 45px;
+    }
+
+    .form-help {
+      display: block;
+      margin-top: 6px;
+      color: #666;
+      font-size: 12px;
+      font-style: italic;
+    }
+
+    .error-message {
+      color: #dc3545;
+      font-size: 13px;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 500;
+
+      &::before {
+        content: '⚠️';
+        font-size: 14px;
+      }
+    }
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+
+    @media (max-width: 600px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .form-group-half {
+    margin-bottom: 0;
+  }
+
+  .icono-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    .icono-preview {
+      position: absolute;
+      left: 18px;
+      font-size: 24px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .form-input {
+      padding-left: 55px;
+      font-size: 20px;
+      text-align: center;
+    }
+  }
+
+  .checkbox-group {
+    margin-bottom: 30px;
+  }
+
+  .checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    padding: 15px;
+    background: #f8f9fa;
+    border-radius: 10px;
+    border: 2px solid #e0e0e0;
+    transition: all 0.3s ease;
+
+    &:hover {
+      background: #e9ecef;
+      border-color: #667eea;
+    }
+
+    .checkbox-input {
+      width: 22px;
+      height: 22px;
+      cursor: pointer;
+      accent-color: #667eea;
+    }
+
+    .checkbox-text {
+      font-weight: 500;
+      color: #333;
+      font-size: 15px;
+      user-select: none;
+    }
+
+    input:checked ~ .checkbox-text {
+      color: #667eea;
+      font-weight: 600;
+    }
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 15px;
+    margin-top: 30px;
+    padding-top: 25px;
+    border-top: 2px solid #e9ecef;
+
+    .btn-cancel {
+      padding: 14px 28px;
+      border: 2px solid #6c757d;
+      background: white;
+      color: #6c757d;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+
+      &:hover {
+        background: #6c757d;
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(108, 117, 125, 0.3);
+      }
+    }
+
+    .btn-submit {
+      padding: 14px 28px;
+      border: none;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+
+      &:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        background: linear-gradient(135deg, #5568d3 0%, #6a3d8f 100%);
+      }
+
+      &:active:not(:disabled) {
+        transform: translateY(0);
+      }
+
+      &:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
       }
     }
   }

@@ -2,6 +2,13 @@ const { Tarea, Usuario, GrupoFamiliar, UsuarioGrupo } = require('../models');
 const { Op } = require('sequelize');
 const { cache, invalidateTareasCache, invalidateStatsCache, invalidateHijosCache } = require('../utils/cache');
 
+const obtenerFechaLocal = (fecha) => {
+  const año = fecha.getFullYear();
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${año}-${mes}-${dia}`;
+};
+
 /**
  * Crear una nueva tarea
  * @param {Object} req - Request object
@@ -175,9 +182,26 @@ const listarTareas = async (req, res, next) => {
     let whereClause = {};
 
     if (usuario.tipo_usuario === 'hijo') {
-      whereClause.asignado_a = usuario.id;
-    } else if (usuario.tipo_usuario === 'padre') {
-      // Obtener los grupos familiares del padre
+      const gruposHijo = await UsuarioGrupo.findAll({
+        where: { 
+          usuario_id: usuario.id, 
+          rol_en_familia: 'hijo' 
+        },
+        attributes: ['grupo_familiar_id']
+      });
+
+      const gruposFamiliarIds = gruposHijo.map(g => g.grupo_familiar_id);
+
+      if (gruposFamiliarIds.length > 0) {
+        whereClause.asignado_a = usuario.id;
+        whereClause.grupo_familiar_id = { [Op.in]: gruposFamiliarIds };
+      } else {
+        return res.json({
+          success: true,
+          data: { tareas: [] }
+        });
+      }
+      } else if (usuario.tipo_usuario === 'padre') {
       const gruposPadre = await UsuarioGrupo.findAll({
         where: { 
           usuario_id: usuario.id, 
@@ -212,7 +236,6 @@ const listarTareas = async (req, res, next) => {
           whereClause.asignado_a = hijo_id;
         }
       } else {
-        // Si el padre no tiene grupos familiares, no puede ver tareas
         return res.json({
           success: true,
           data: { tareas: [] }
@@ -225,12 +248,15 @@ const listarTareas = async (req, res, next) => {
     }
 
     if (fecha_desde || fecha_hasta) {
-      whereClause.fecha = {};
-      if (fecha_desde) whereClause.fecha[Op.gte] = fecha_desde;
-      if (fecha_hasta) whereClause.fecha[Op.lte] = fecha_hasta;
+      if (fecha_desde && fecha_hasta && fecha_desde === fecha_hasta) {
+        whereClause.fecha = { [Op.eq]: fecha_desde };
+      } else {
+        whereClause.fecha = {};
+        if (fecha_desde) whereClause.fecha[Op.gte] = fecha_desde;
+        if (fecha_hasta) whereClause.fecha[Op.lte] = fecha_hasta;
+      }
     }
 
-    // Búsqueda por texto en título y descripción
     if (busqueda && busqueda.trim()) {
       const busquedaConditions = {
         [Op.or]: [
@@ -239,8 +265,6 @@ const listarTareas = async (req, res, next) => {
         ]
       };
       
-      // Combinar búsqueda con condiciones existentes
-      // Si whereClause ya tiene condiciones, usar Op.and para combinarlas
       const hasExistingConditions = Object.keys(whereClause).length > 0;
       
       if (hasExistingConditions) {
@@ -251,7 +275,6 @@ const listarTareas = async (req, res, next) => {
           ]
         };
       } else {
-        // Si no hay condiciones previas, solo usar la búsqueda
         Object.assign(whereClause, busquedaConditions);
       }
     }
@@ -259,33 +282,19 @@ const listarTareas = async (req, res, next) => {
     let orderBy = [];
     
     if (usuario.tipo_usuario === 'hijo') {
-      // Los hijos ven principalmente las tareas del día actual hacia adelante
-      // Si no hay filtro de fecha, mostrar del día actual (incluyendo hoy) hacia adelante
-      if (!fecha_desde && !fecha_hasta) {
-        // Usar la fecha actual del servidor en formato YYYY-MM-DD para evitar problemas de zona horaria
+      if (!fecha_desde && !fecha_hasta && !whereClause.fecha) {
         const hoy = new Date();
         const año = hoy.getFullYear();
         const mes = String(hoy.getMonth() + 1).padStart(2, '0');
         const dia = String(hoy.getDate()).padStart(2, '0');
         const hoyStr = `${año}-${mes}-${dia}`;
-        
-        // Si ya existe un filtro de fecha, combinarlo, sino crear uno nuevo
-        if (whereClause.fecha) {
-          if (typeof whereClause.fecha === 'object' && whereClause.fecha[Op.gte]) {
-            // Ya hay un filtro >=, mantener el más antiguo
-            const fechaExistente = whereClause.fecha[Op.gte];
-            whereClause.fecha = { [Op.gte]: fechaExistente < hoyStr ? fechaExistente : hoyStr };
-          }
-        } else {
-          whereClause.fecha = { [Op.gte]: hoyStr };
-        }
+        whereClause.fecha = { [Op.gte]: hoyStr };
       }
       orderBy = [['fecha', 'ASC'], ['hora', 'ASC']];
     } else {
       orderBy = [['fecha', 'DESC'], ['hora', 'ASC']];
     }
 
-    // Usar findAndCountAll para obtener total y paginación
     const { count, rows: tareas } = await Tarea.findAndCountAll({
       where: whereClause,
       include: [
@@ -479,22 +488,27 @@ const obtenerEstadisticas = async (req, res, next) => {
 
       gruposFamiliarIds = gruposPadre.map(g => g.grupo_familiar_id);
       
-      if (hijo_id) {
-        const hijoEnGrupo = await UsuarioGrupo.findOne({
-          where: { 
-            usuario_id: hijo_id, 
-            grupo_familiar_id: { [Op.in]: gruposFamiliarIds },
-            rol_en_familia: 'hijo'
-          }
-        });
-
-        if (!hijoEnGrupo) {
-          return res.status(403).json({
-            success: false,
-            message: 'El hijo no pertenece a tu familia o no tienes permisos para ver sus estadísticas'
+      // Solo filtrar por hijo si se proporciona un hijo_id válido
+      // Verificar que hijo_id no sea null, undefined, o string vacío
+      if (hijo_id && hijo_id !== 'null' && hijo_id !== 'undefined' && hijo_id !== '') {
+        const hijoIdNumero = parseInt(hijo_id);
+        if (!isNaN(hijoIdNumero)) {
+          const hijoEnGrupo = await UsuarioGrupo.findOne({
+            where: { 
+              usuario_id: hijoIdNumero, 
+              grupo_familiar_id: { [Op.in]: gruposFamiliarIds },
+              rol_en_familia: 'hijo'
+            }
           });
+
+          if (!hijoEnGrupo) {
+            return res.status(403).json({
+              success: false,
+              message: 'El hijo no pertenece a tu familia o no tienes permisos para ver sus estadísticas'
+            });
+          }
+          whereClause.asignado_a = hijoIdNumero;
         }
-        whereClause.asignado_a = hijo_id;
       }
     } else if (req.user.tipo_usuario === 'hijo') {
       const gruposHijo = await UsuarioGrupo.findAll({
@@ -537,7 +551,7 @@ const obtenerEstadisticas = async (req, res, next) => {
     }
 
     whereClause.fecha = {
-        [Op.between]: [fechaInicio.toISOString().split('T')[0], fechaFin.toISOString().split('T')[0]]
+        [Op.between]: [obtenerFechaLocal(fechaInicio), obtenerFechaLocal(fechaFin)]
     };
     whereClause.grupo_familiar_id = { [Op.in]: gruposFamiliarIds };
 
@@ -747,7 +761,6 @@ const obtenerEstadisticasDetalladas = async (req, res, next) => {
 
     let whereClause = {};
 
-    // Si hay periodo, aplicar filtro de fecha
     if (periodo && periodo !== 'todo') {
       const fechaInicio = new Date();
       const fechaFin = new Date();
@@ -759,7 +772,7 @@ const obtenerEstadisticasDetalladas = async (req, res, next) => {
       }
 
       whereClause.fecha = {
-        [Op.between]: [fechaInicio.toISOString().split('T')[0], fechaFin.toISOString().split('T')[0]]
+        [Op.between]: [obtenerFechaLocal(fechaInicio), obtenerFechaLocal(fechaFin)]
       };
     }
 
@@ -790,8 +803,27 @@ const obtenerEstadisticasDetalladas = async (req, res, next) => {
       const gruposFamiliarIds = gruposPadre.map(g => g.grupo_familiar_id);
       whereClause.grupo_familiar_id = { [Op.in]: gruposFamiliarIds };
 
-      if (hijo_id) {
-        whereClause.asignado_a = hijo_id;
+      // Solo filtrar por hijo si se proporciona un hijo_id válido
+      if (hijo_id && hijo_id !== 'null' && hijo_id !== 'undefined' && hijo_id !== '') {
+        const hijoIdNumero = parseInt(hijo_id);
+        if (!isNaN(hijoIdNumero)) {
+          // Validar que el hijo pertenezca a los grupos familiares del padre
+          const hijoEnGrupo = await UsuarioGrupo.findOne({
+            where: { 
+              usuario_id: hijoIdNumero, 
+              grupo_familiar_id: { [Op.in]: gruposFamiliarIds },
+              rol_en_familia: 'hijo'
+            }
+          });
+
+          if (!hijoEnGrupo) {
+            return res.status(403).json({
+              success: false,
+              message: 'El hijo no pertenece a tu familia o no tienes permisos para ver sus estadísticas detalladas'
+            });
+          }
+          whereClause.asignado_a = hijoIdNumero;
+        }
       }
     }
 

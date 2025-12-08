@@ -13,6 +13,8 @@ const SolicitudProrroga = require('./SolicitudProrroga');
 const SolicitudRevision = require('./SolicitudRevision');
 const Meta = require('./Meta');
 const RecordatorioPadre = require('./RecordatorioPadre');
+const NotificacionVista = require('./NotificacionVista');
+const Logro = require('./Logro');
 
 Usuario.belongsToMany(GrupoFamiliar, {
   through: UsuarioGrupo,
@@ -263,6 +265,26 @@ GrupoFamiliar.hasMany(RecordatorioPadre, {
   as: 'recordatorios'
 });
 
+NotificacionVista.belongsTo(Usuario, {
+  foreignKey: 'usuario_id',
+  as: 'usuario'
+});
+
+Usuario.hasMany(NotificacionVista, {
+  foreignKey: 'usuario_id',
+  as: 'notificacionesVistas'
+});
+
+Logro.belongsTo(Usuario, {
+  foreignKey: 'creado_por',
+  as: 'creador'
+});
+
+Usuario.hasMany(Logro, {
+  foreignKey: 'creado_por',
+  as: 'logrosCreados'
+});
+
 module.exports = {
   sequelize,
   Usuario,
@@ -278,5 +300,7 @@ module.exports = {
   SolicitudProrroga,
   SolicitudRevision,
   Meta,
-  RecordatorioPadre
+  RecordatorioPadre,
+  NotificacionVista,
+  Logro
 };

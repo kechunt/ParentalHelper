@@ -63,6 +63,11 @@ const Tarea = sequelize.define('Tarea', {
     allowNull: true,
     comment: 'Comentario del hijo cuando marca como no realizada'
   },
+  comentario_padre: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    comment: 'Comentario del padre al aceptar prórroga o revisión'
+  },
   fecha_realizacion: {
     type: DataTypes.DATE,
     allowNull: true,

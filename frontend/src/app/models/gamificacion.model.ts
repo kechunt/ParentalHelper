@@ -5,8 +5,17 @@ export interface Logro {
   icono: string;
   tipo: 'racha' | 'puntos' | 'cumplimiento' | 'especial';
   requisito: number;
-  desbloqueado: boolean;
+  desbloqueado?: boolean;
   fecha_desbloqueo?: string;
+  activo?: boolean;
+  creado_por?: number;
+  creador?: {
+    id: number;
+    nombre: string;
+    apellidos: string;
+  };
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface PuntosEstrellas {

@@ -10,7 +10,7 @@ async function migrateMetaTable() {
       WHERE TABLE_SCHEMA = DATABASE() 
       AND TABLE_NAME = 'Metas' 
       AND COLUMN_NAME = 'porcentaje_requerido'
-    `);
+    `, { logging: false });
 
     if (results.length === 0) {
       await queryInterface.addColumn('Metas', 'porcentaje_requerido', {
@@ -23,7 +23,7 @@ async function migrateMetaTable() {
         UPDATE Metas 
         SET porcentaje_requerido = porcentaje_cumplimiento_requerido 
         WHERE porcentaje_requerido IS NULL
-      `);
+      `, { logging: false });
 
       await queryInterface.changeColumn('Metas', 'porcentaje_requerido', {
         type: sequelize.Sequelize.DECIMAL(5, 2),
@@ -36,7 +36,7 @@ async function migrateMetaTable() {
         WHERE TABLE_SCHEMA = DATABASE() 
         AND TABLE_NAME = 'Metas' 
         AND COLUMN_NAME = 'fecha_inicio'
-      `);
+      `, { logging: false });
 
       if (fechaInicioExists.length === 0) {
         await queryInterface.addColumn('Metas', 'fecha_inicio', {
@@ -49,7 +49,7 @@ async function migrateMetaTable() {
           UPDATE Metas 
           SET fecha_inicio = DATE_SUB(fecha_limite, INTERVAL 7 DAY)
           WHERE fecha_inicio IS NULL
-        `);
+        `, { logging: false });
 
         await queryInterface.changeColumn('Metas', 'fecha_inicio', {
           type: sequelize.Sequelize.DATEONLY,
@@ -63,7 +63,7 @@ async function migrateMetaTable() {
         WHERE TABLE_SCHEMA = DATABASE() 
         AND TABLE_NAME = 'Metas' 
         AND COLUMN_NAME = 'fecha_fin'
-      `);
+      `, { logging: false });
 
       if (fechaFinExists.length === 0) {
         await queryInterface.addColumn('Metas', 'fecha_fin', {
@@ -76,7 +76,7 @@ async function migrateMetaTable() {
           UPDATE Metas 
           SET fecha_fin = fecha_limite
           WHERE fecha_fin IS NULL
-        `);
+        `, { logging: false });
 
         await queryInterface.changeColumn('Metas', 'fecha_fin', {
           type: sequelize.Sequelize.DATEONLY,

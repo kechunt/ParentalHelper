@@ -1,10 +1,12 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
-import { interval, Subscription } from 'rxjs';
+import { interval, Subscription, forkJoin, of } from 'rxjs';
+import { map, catchError } from 'rxjs/operators';
 import { TareaService } from './tarea.service';
 import { AuthService } from './auth.service';
 import { SolicitudProrrogaService } from './solicitud-prorroga.service';
 import { SolicitudRevisionService } from './solicitud-revision.service';
+import { NotificacionVistaService } from './notificacion-vista.service';
 
 @Injectable({
   providedIn: 'root'
@@ -13,7 +15,6 @@ export class NotificationService implements OnDestroy {
   private tareasProximasSubscription?: Subscription;
   private solicitudesSubscription?: Subscription;
   private checkInterval = 60000;
-  private solicitudesNotificadas = new Set<number>();
   private onSolicitudAceptada?: () => void;
 
   constructor(
@@ -21,7 +22,8 @@ export class NotificationService implements OnDestroy {
     private tareaService: TareaService,
     private authService: AuthService,
     private solicitudProrrogaService: SolicitudProrrogaService,
-    private solicitudRevisionService: SolicitudRevisionService
+    private solicitudRevisionService: SolicitudRevisionService,
+    private notificacionVistaService: NotificacionVistaService
   ) {}
 
   ngOnDestroy(): void {
@@ -151,16 +153,49 @@ export class NotificationService implements OnDestroy {
             return ahora >= tiempoAlerta && ahora <= tiempoLimite;
           });
 
-          tareasProximas.forEach((tarea: any) => {
-            const [horas, minutos] = tarea.hora.split(':');
-            const fechaTarea = new Date(tarea.fecha);
-            fechaTarea.setHours(parseInt(horas), parseInt(minutos), 0, 0);
+          // Si no hay tareas próximas, no hacer nada
+          if (tareasProximas.length === 0) {
+            return;
+          }
 
-            const minutosRestantes = Math.round((fechaTarea.getTime() - ahora.getTime()) / 60000);
-            this.showWarning(
-              `⏰ Tarea próxima: "${tarea.titulo}" en ${minutosRestantes} minutos`,
-              'Recordatorio'
+          // Verificar qué tareas ya fueron notificadas hoy
+          const verificaciones = tareasProximas.map((tarea: any) => {
+            const fechaHoraKey = `${tarea.fecha}_${tarea.hora}`;
+            return this.notificacionVistaService.verificarSiVista('tarea_proxima', tarea.id, fechaHoraKey).pipe(
+              map(response => ({ tarea, vista: response.data.vista })),
+              catchError(() => of({ tarea, vista: false }))
             );
+          });
+
+          forkJoin(verificaciones).subscribe({
+            next: (resultados) => {
+              resultados.forEach(({ tarea, vista }) => {
+                if (!vista) {
+                  const [horas, minutos] = tarea.hora.split(':');
+                  const fechaTarea = new Date(tarea.fecha);
+                  fechaTarea.setHours(parseInt(horas), parseInt(minutos), 0, 0);
+                  const minutosRestantes = Math.round((fechaTarea.getTime() - ahora.getTime()) / 60000);
+
+                  this.showWarning(
+                    `⏰ Tarea próxima: "${tarea.titulo}" en ${minutosRestantes} minutos`,
+                    'Recordatorio'
+                  );
+
+                  // Marcar como vista en la BD
+                  const fechaHoraKey = `${tarea.fecha}_${tarea.hora}`;
+                  this.notificacionVistaService.marcarComoVista({
+                    tipo_notificacion: 'tarea_proxima',
+                    referencia_id: tarea.id,
+                    fecha_hora_referencia: fechaHoraKey
+                  }).subscribe({
+                    error: (error) => console.error('Error al marcar notificación como vista:', error)
+                  });
+                }
+              });
+            },
+            error: (error) => {
+              console.error('Error al verificar notificaciones de tareas próximas:', error);
+            }
           });
         }
       },
@@ -188,27 +223,50 @@ export class NotificationService implements OnDestroy {
           const respondidas = response.data.solicitudes.filter((s: any) =>
             s.estado === 'aceptada' || s.estado === 'denegada'
           );
-          respondidas.forEach((solicitud: any) => {
-            const solicitudId = solicitud.id;
+          // Si no hay solicitudes respondidas, no hacer nada
+          if (respondidas.length === 0) {
+            return;
+          }
 
-            // Solo notificar si no se ha notificado antes
-            if (!this.solicitudesNotificadas.has(solicitudId)) {
-              this.solicitudesNotificadas.add(solicitudId);
+          // Verificar qué solicitudes ya fueron notificadas
+          const verificacionesProrroga = respondidas.map((solicitud: any) => {
+            return this.notificacionVistaService.verificarSiVista('solicitud_prorroga', solicitud.id).pipe(
+              map(response => ({ solicitud, vista: response.data.vista })),
+              catchError(() => of({ solicitud, vista: false }))
+            );
+          });
 
-              if (solicitud.estado === 'aceptada') {
-                this.showSuccess(
-                  `✅ Tu solicitud de prórroga para "${solicitud.tarea?.titulo}" fue aceptada`,
-                  'Solicitud Aceptada'
-                );
-                if (this.onSolicitudAceptada) {
-                  this.onSolicitudAceptada();
+          forkJoin(verificacionesProrroga).subscribe({
+            next: (resultados) => {
+              resultados.forEach(({ solicitud, vista }) => {
+                if (!vista) {
+                  if (solicitud.estado === 'aceptada') {
+                    this.showSuccess(
+                      `✅ Tu solicitud de prórroga para "${solicitud.tarea?.titulo}" fue aceptada`,
+                      'Solicitud Aceptada'
+                    );
+                    if (this.onSolicitudAceptada) {
+                      this.onSolicitudAceptada();
+                    }
+                  } else if (solicitud.estado === 'denegada') {
+                    this.showInfo(
+                      `ℹ️ Tu solicitud de prórroga para "${solicitud.tarea?.titulo}" fue rechazada`,
+                      'Solicitud Rechazada'
+                    );
+                  }
+
+                  // Marcar como vista en la BD
+                  this.notificacionVistaService.marcarComoVista({
+                    tipo_notificacion: 'solicitud_prorroga',
+                    referencia_id: solicitud.id
+                  }).subscribe({
+                    error: (error) => console.error('Error al marcar notificación como vista:', error)
+                  });
                 }
-              } else if (solicitud.estado === 'denegada') {
-                this.showInfo(
-                  `ℹ️ Tu solicitud de prórroga para "${solicitud.tarea?.titulo}" fue rechazada`,
-                  'Solicitud Rechazada'
-                );
-              }
+              });
+            },
+            error: (error) => {
+              console.error('Error al verificar notificaciones de prórroga:', error);
             }
           });
         }
@@ -225,29 +283,52 @@ export class NotificationService implements OnDestroy {
           const respondidas = response.data.solicitudes.filter((s: any) =>
             s.estado === 'aceptada' || s.estado === 'denegada'
           );
-          respondidas.forEach((solicitud: any) => {
-            const solicitudId = solicitud.id;
+          // Si no hay solicitudes respondidas, no hacer nada
+          if (respondidas.length === 0) {
+            return;
+          }
 
-            // Solo notificar si no se ha notificado antes
-            if (!this.solicitudesNotificadas.has(solicitudId)) {
-              this.solicitudesNotificadas.add(solicitudId);
+          // Verificar qué solicitudes ya fueron notificadas
+          const verificacionesRevision = respondidas.map((solicitud: any) => {
+            return this.notificacionVistaService.verificarSiVista('solicitud_revision', solicitud.id).pipe(
+              map(response => ({ solicitud, vista: response.data.vista })),
+              catchError(() => of({ solicitud, vista: false }))
+            );
+          });
 
-              if (solicitud.estado === 'aceptada') {
-                const tareaTitulo = solicitud.tarea?.titulo || 'la tarea';
-                const nuevoEstado = solicitud.nuevo_estado === 'realizada' ? 'realizada' : 'no realizada';
-                this.showSuccess(
-                  `✅ Tu solicitud de cambio fue aceptada. La tarea "${tareaTitulo}" ahora está marcada como ${nuevoEstado}`,
-                  'Solicitud Aceptada'
-                );
-                if (this.onSolicitudAceptada) {
-                  this.onSolicitudAceptada();
+          forkJoin(verificacionesRevision).subscribe({
+            next: (resultados) => {
+              resultados.forEach(({ solicitud, vista }) => {
+                if (!vista) {
+                  if (solicitud.estado === 'aceptada') {
+                    const tareaTitulo = solicitud.tarea?.titulo || 'la tarea';
+                    const nuevoEstado = solicitud.nuevo_estado === 'realizada' ? 'realizada' : 'no realizada';
+                    this.showSuccess(
+                      `✅ Tu solicitud de cambio fue aceptada. La tarea "${tareaTitulo}" ahora está marcada como ${nuevoEstado}`,
+                      'Solicitud Aceptada'
+                    );
+                    if (this.onSolicitudAceptada) {
+                      this.onSolicitudAceptada();
+                    }
+                  } else if (solicitud.estado === 'denegada') {
+                    this.showInfo(
+                      `ℹ️ Tu solicitud de revisión fue rechazada`,
+                      'Solicitud Rechazada'
+                    );
+                  }
+
+                  // Marcar como vista en la BD
+                  this.notificacionVistaService.marcarComoVista({
+                    tipo_notificacion: 'solicitud_revision',
+                    referencia_id: solicitud.id
+                  }).subscribe({
+                    error: (error) => console.error('Error al marcar notificación como vista:', error)
+                  });
                 }
-              } else if (solicitud.estado === 'denegada') {
-                this.showInfo(
-                  `ℹ️ Tu solicitud de revisión fue rechazada`,
-                  'Solicitud Rechazada'
-                );
-              }
+              });
+            },
+            error: (error) => {
+              console.error('Error al verificar notificaciones de revisión:', error);
             }
           });
         }
